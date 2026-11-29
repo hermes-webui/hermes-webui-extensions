@@ -1,0 +1,82 @@
+/* Scoped to the extension; the host flex layout gives up one compact row. */
+#sessionList .hpb-foreign-profile-row { display:none !important; }
+#hermes-profile-buttons {
+  display:flex; align-items:center; gap:10px; flex:0 0 auto;
+  min-width:0; max-width:100%; box-sizing:border-box; margin:0 auto;
+  padding:0 0 6px;
+  background:transparent; color:var(--text);
+  border:0; font:12px var(--font-ui, system-ui);
+  -webkit-app-region:no-drag;
+}
+#hermes-profile-buttons[hidden] { display:none !important; }
+#hermes-profile-buttons .hpb-caption { display:none; }
+#hermes-profile-buttons .hpb-list {
+  display:flex; align-items:center; gap:5px; flex:1 1 auto;
+  min-width:0; overflow-x:auto; overscroll-behavior-x:contain;
+  scrollbar-width:thin; scroll-padding-inline:6px;
+}
+#hermes-profile-buttons .hpb-button {
+  display:inline-flex; flex:0 0 auto; align-items:center; justify-content:center;
+  gap:6px; min-height:28px; padding:4px 10px; border:1px solid var(--border, #777);
+  border-radius:6px; background:transparent; color:var(--muted); font:inherit;
+  white-space:nowrap; cursor:pointer; transition:background .12s, color .12s;
+}
+#hermes-profile-buttons .hpb-button:hover { color:var(--text); background:var(--hover-bg, var(--bg)); border-color:var(--border); }
+#hermes-profile-buttons .hpb-button[aria-pressed="true"] {
+  color:var(--text); background:color-mix(in srgb, var(--accent, var(--link)) 13%, transparent);
+  border-color:color-mix(in srgb, var(--accent, var(--link)) 55%, var(--border));
+  font-weight:600;
+}
+#hermes-profile-buttons .hpb-button[aria-pressed="true"]::before {
+  content:""; width:5px; height:5px; border-radius:50%; background:var(--accent, var(--link));
+}
+#hermes-profile-buttons .hpb-button:focus-visible { outline:2px solid var(--accent, var(--link)); outline-offset:-2px; }
+#hermes-profile-buttons .hpb-button:disabled { cursor:wait; opacity:.55; }
+#hermes-profile-buttons .hpb-button.hpb-pending { border-style:dashed; border-color:var(--accent, var(--link)); }
+#hermes-profile-buttons.hpb-reordering, #hermes-profile-buttons.hpb-reordering .hpb-button { cursor:grabbing; user-select:none; }
+#hermes-profile-buttons .hpb-button.hpb-dragging { opacity:.4; }
+#hermes-profile-buttons .hpb-button.hpb-drop-before { box-shadow:inset 3px 0 var(--accent, var(--link)); }
+#hermes-profile-buttons .hpb-button.hpb-drop-after { box-shadow:inset -3px 0 var(--accent, var(--link)); }
+#hermes-profile-buttons .hpb-status { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+#hermes-profile-buttons .hpb-configure {
+  display:inline-flex; align-items:center; justify-content:center; flex:0 0 30px;
+  width:30px; height:28px; padding:0; border:1px solid transparent; border-radius:6px;
+  background:transparent; color:var(--muted); font:18px var(--font-ui, system-ui); cursor:pointer;
+}
+#hermes-profile-buttons .hpb-configure:hover { background:var(--hover-bg, var(--bg)); color:var(--text); border-color:var(--border); }
+#hermes-profile-buttons .hpb-configure:focus-visible { outline:2px solid var(--accent, var(--link)); outline-offset:-2px; }
+#hermes-profile-buttons .hpb-configure:disabled { opacity:.45; cursor:not-allowed; }
+#hpb-config-dialog {
+  width:min(480px, calc(100vw - 32px)); max-height:calc(100dvh - 32px); box-sizing:border-box;
+  padding:20px; margin:auto; border:1px solid var(--border); border-radius:14px;
+  background:var(--surface, var(--bg, #202020)); color:var(--text, #eee);
+  font:13px var(--font-ui, system-ui); box-shadow:0 16px 64px #0006;
+}
+#hpb-config-dialog[open] { display:flex; flex-direction:column; gap:14px; }
+#hpb-config-dialog::backdrop { background:#0007; backdrop-filter:blur(2px); }
+#hpb-config-dialog h2 { margin:0; font-size:17px; font-weight:600; }
+#hpb-config-dialog p { margin:0; color:var(--muted, #aaa); line-height:1.5; }
+#hpb-config-dialog .hpb-dialog-tools, #hpb-config-dialog .hpb-dialog-footer { display:flex; gap:8px; flex:0 0 auto; flex-wrap:wrap; }
+#hpb-config-dialog .hpb-dialog-footer { justify-content:flex-end; }
+#hpb-config-dialog .hpb-dialog-add { display:flex; flex:0 0 auto; }
+#hpb-config-dialog .hpb-dialog-add button { width:100%; text-align:center; }
+#hpb-config-dialog .hpb-choices { overflow-y:auto; max-height:45dvh; min-height:0; }
+#hpb-config-dialog .hpb-choice { display:flex; align-items:center; gap:10px; min-height:38px; padding:0 8px; border-radius:6px; cursor:pointer; }
+#hpb-config-dialog .hpb-choice:hover { background:var(--hover-bg, #8882); }
+#hpb-config-dialog .hpb-choice input { flex:0 0 auto; width:16px; height:16px; accent-color:var(--accent); cursor:pointer; }
+#hpb-config-dialog .hpb-choice span { overflow-wrap:anywhere; }
+#hpb-config-dialog button { min-height:36px; padding:6px 12px; border:1px solid var(--border, #777); border-radius:6px; background:transparent; color:inherit; font:inherit; cursor:pointer; }
+#hpb-config-dialog button:hover { background:var(--hover-bg, #8882); }
+#hpb-config-dialog button:focus-visible { outline:2px solid var(--accent, #68a9ff); outline-offset:2px; }
+#hpb-config-dialog button[data-action="save"] { background:var(--accent-bg, #8883); border-color:var(--accent, #888); }
+#hpb-config-dialog button:disabled { opacity:.45; cursor:not-allowed; }
+#hpb-config-dialog .hpb-dialog-error { color:var(--danger, #e88484); }
+#hpb-config-dialog [hidden] { display:none !important; }
+@media (max-width:767px) {
+  #hermes-profile-buttons { gap:6px; padding-block:3px; }
+  #hermes-profile-buttons .hpb-caption { display:none; }
+  #hermes-profile-buttons .hpb-button { min-height:44px; padding-inline:11px; }
+  #hermes-profile-buttons .hpb-configure { width:44px; height:44px; flex-basis:44px; }
+  #hpb-config-dialog .hpb-choice, #hpb-config-dialog button { min-height:44px; }
+}
+@media (prefers-reduced-motion:reduce) { #hermes-profile-buttons .hpb-button { transition:none; } }
