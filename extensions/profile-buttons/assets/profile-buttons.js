@@ -1,8 +1,55 @@
-/* Profile Buttons v1.4.2 — local Hermes WebUI extension, no host patches. */
+/* Profile Buttons v1.4.3 — local Hermes WebUI extension, no host patches. */
 (() => {
   'use strict';
   const ID = 'hermes-profile-buttons';
   const validName = name => typeof name === 'string' && /^[a-z0-9][a-z0-9_-]{0,63}$/.test(name);
+
+  const COPY = {
+    navLabel: ["Hermes profiles", "Профили Hermes"],
+    chooseProfiles: ["Choose which profile buttons to show", "Выбрать профили для этой полосы"],
+    storageRequired: ["Settings require a WebUI version with extension storage", "Настройка недоступна: требуется WebUI с хранилищем расширений"],
+    dragCanceled: ["Reordering canceled", "Перенос отменён"],
+    orderUnchanged: ["Profile order unchanged", "Порядок не изменён"],
+    orderError: ["Could not save the profile order. Check that your browser allows site storage.", "Не удалось сохранить порядок профилей. Проверьте, разрешено ли браузеру сохранять данные сайта."],
+    orderSaved: ["Profile order saved", "Порядок профилей сохранён"],
+    moving: ["Moving {name}. Press Esc to cancel.", "Перенос профиля {name}. Escape — отмена."],
+    title: ["Profile buttons", "Профили в полосе"],
+    hint: ["Choose which profiles to show. Drag buttons in the row to reorder them. These settings stay in this browser. Hidden buttons do not disable profiles.", "Отметьте нужные профили. Порядок кнопок меняется перетаскиванием мышью в полосе. Выбор и порядок сохраняются только в этом браузере и не отключают остальные профили."],
+    loading: ["Loading profiles…", "Загрузка профилей…"],
+    all: ["Select all", "Выбрать все"],
+    none: ["Clear selection", "Снять все"],
+    newProfile: ["+ New profile", "+ Новый профиль"],
+    newProfileUnavailable: ["This WebUI version does not support creating profiles from here.", "Создание профиля недоступно в этой версии WebUI."],
+    newProfileHint: ["Open the WebUI profile form. Unsaved selections will be discarded.", "Открыть штатную форму WebUI. Несохранённые галочки не применяются."],
+    cancel: ["Cancel", "Отмена"],
+    save: ["Save", "Сохранить"],
+    selectionError: ["Could not save the selection. Check that your browser allows site storage.", "Не удалось сохранить выбор. Проверьте, разрешено ли браузеру сохранять данные сайта."],
+    formError: ["Could not open the profile creation form.", "Не удалось открыть форму создания профиля."],
+    profilesError: ["Could not load profiles. Close this dialog and try again.", "Не удалось загрузить профили. Закройте окно и попробуйте ещё раз."],
+    chatsError: ["Could not load chats for this profile", "Не удалось получить список чатов профиля"],
+    crossProfileUnavailable: ["Opening chats across profiles is unavailable", "Открытие чата между профилями недоступно"],
+    switching: ["Switching to profile {name}", "Переключение на профиль {name}"],
+    openChatUnavailable: ["Opening chats is unavailable", "Открытие чата недоступно"],
+    switchError: ["Could not switch profiles", "Не удалось переключить профиль"],
+    openChatError: ["Could not open the chat for this profile", "Не удалось открыть чат профиля"],
+    newChatUnavailable: ["Creating chats is unavailable", "Создание чата недоступно"],
+    openProfileError: ["Could not open this profile", "Не удалось открыть профиль"],
+    active: ["Active profile: {name}", "Активный профиль: {name}"],
+    retry: ["Could not open this profile. Try again.", "Не удалось открыть профиль. Повторите попытку."],
+    profileTip: ["Switch to profile {name}", "Переключить на профиль {name}"],
+    dragTip: ["Drag to reorder", "Перетащите мышью, чтобы изменить порядок"],
+    refreshError: ["Could not refresh the profile list", "Не удалось обновить список профилей"],
+  };
+  // WebUI updates <html lang> when its language preference changes.
+  // English is the default for missing or unsupported languages.
+  function languageIndex() {
+    return /^ru(?:-|$)/i.test(document.documentElement.lang) ? 1 : 0;
+  }
+
+  function text(key, name) {
+    const value = COPY[key][languageIndex()];
+    return name === undefined ? value : value.replace('{name}', () => name);
+  }
 
   function init() {
     if (document.getElementById(ID)) return;
@@ -11,7 +58,6 @@
     const nav = document.createElement('nav');
     nav.id = ID;
     nav.hidden = true;
-    nav.setAttribute('aria-label', 'Профили Hermes');
     const list = document.createElement('div');
     list.className = 'hpb-list';
     const sessions = document.getElementById('sessionList');
@@ -21,11 +67,8 @@
     gear.type = 'button';
     gear.className = 'hpb-configure';
     gear.textContent = '\u2699\uFE0E';
-    gear.title = 'Выбрать профили для этой полосы';
-    gear.setAttribute('aria-label', 'Выбрать профили для этой полосы');
     gear.setAttribute('aria-haspopup', 'dialog');
     gear.disabled = !storage;
-    if (!storage) gear.title = 'Настройка недоступна: требуется WebUI с хранилищем расширений';
     const status = document.createElement('span');
     status.className = 'hpb-status';
     status.setAttribute('role', 'status');
@@ -43,6 +86,48 @@
     let drag = null;
     let suppressClick = false;
     const recentSessionInTab = new Map();
+    const textBindings = new WeakMap();
+
+    function renderText(node) {
+      const binding = textBindings.get(node);
+      if (!binding) return;
+      const next = text(...binding);
+      if (node.textContent !== next) node.textContent = next;
+    }
+
+    function setText(node, key, name) {
+      if (key === undefined) {
+        textBindings.delete(node);
+        node.textContent = '';
+      } else {
+        textBindings.set(node, [key, name]);
+        renderText(node);
+      }
+    }
+
+    function localizeButton(button) {
+      const tip = text('profileTip', button.dataset.profile);
+      button.title = storage ? `${tip}. ${text('dragTip')}` : tip;
+    }
+
+    function localize() {
+      nav.setAttribute('aria-label', text('navLabel'));
+      gear.setAttribute('aria-label', text('chooseProfiles'));
+      gear.title = text(storage ? 'chooseProfiles' : 'storageRequired');
+      for (const button of list.children) localizeButton(button);
+      renderText(status);
+      editor?.localize();
+    }
+
+    let language = languageIndex();
+    localize();
+    new MutationObserver(() => {
+      const next = languageIndex();
+      if (next !== language) {
+        language = next;
+        localize();
+      }
+    }).observe(document.documentElement, {attributes: true, attributeFilter: ['lang']});
 
     function selection() {
       const value = storage?.get('selectedProfiles', null);
@@ -110,7 +195,7 @@
         if (list.hasPointerCapture?.(current.pointerId)) list.releasePointerCapture(current.pointerId);
       } catch (_) { /* The browser may already have invalidated the pointer. */ }
       if (!current.started) return;
-      if (!commit || !current.inside || busy()) { status.textContent = 'Перенос отменён'; return; }
+      if (!commit || !current.inside || busy()) { setText(status, 'dragCanceled'); return; }
       // Reorder only visible slots; retain the position of unchecked profiles.
       const saved = storage.get('profileOrder', null);
       const names = [...new Set([
@@ -122,7 +207,7 @@
       const index = current.before === null ? moved.length : moved.indexOf(current.before);
       if (index < 0) return;
       moved.splice(index, 0, current.button.dataset.profile);
-      if (JSON.stringify(moved) === JSON.stringify(original)) { status.textContent = 'Порядок не изменён'; return; }
+      if (JSON.stringify(moved) === JSON.stringify(original)) { setText(status, 'orderUnchanged'); return; }
       const visible = new Set(original);
       let slot = 0;
       const order = names.map(name => visible.has(name) ? moved[slot++] : name);
@@ -131,11 +216,11 @@
         ok = storage.set('profileOrder', order) && JSON.stringify(storage.get('profileOrder', null)) === JSON.stringify(order);
       } catch (_) { /* A failed write must never pretend to persist the preview. */ }
       if (!ok) {
-        status.textContent = 'Не удалось сохранить порядок профилей. Проверьте, разрешено ли браузеру сохранять данные сайта.';
+        setText(status, 'orderError');
         try { if (typeof showToast === 'function') showToast(status.textContent); } catch (_) { /* Keep pointer cleanup independent of host notifications. */ }
         return;
       }
-      status.textContent = 'Порядок профилей сохранён';
+      setText(status, 'orderSaved');
       sync();
       list.querySelector(`[data-profile="${current.button.dataset.profile}"]`)?.focus({preventScroll: true});
     }
@@ -162,7 +247,7 @@
         try { list.setPointerCapture(event.pointerId); } catch (_) { finishDrag(); return; }
         drag.button.classList.add('hpb-dragging');
         nav.classList.add('hpb-reordering');
-        status.textContent = `Перенос профиля ${drag.button.dataset.profile}. Escape — отмена.`;
+        setText(status, 'moving', drag.button.dataset.profile);
         drag.frame = requestAnimationFrame(scrollDrag);
       }
       event.preventDefault();
@@ -205,15 +290,15 @@
       dialog.setAttribute('aria-describedby', 'hpb-config-description');
       const title = document.createElement('h2');
       title.id = 'hpb-config-title';
-      title.textContent = 'Профили в полосе';
+      setText(title, 'title');
       const hint = document.createElement('p');
       hint.id = 'hpb-config-description';
-      hint.textContent = 'Отметьте нужные профили. Порядок кнопок меняется перетаскиванием мышью в полосе. Выбор и порядок сохраняются только в этом браузере и не отключают остальные профили.';
+      setText(hint, 'hint');
       const tools = document.createElement('div');
       tools.className = 'hpb-dialog-tools';
       const choices = document.createElement('div');
       choices.className = 'hpb-choices';
-      choices.textContent = 'Загрузка профилей…';
+      setText(choices, 'loading');
       const error = document.createElement('p');
       error.className = 'hpb-dialog-error';
       error.setAttribute('role', 'alert');
@@ -225,36 +310,38 @@
       function action(label, name, parent, handler) {
         const button = document.createElement('button');
         button.type = 'button';
-        button.textContent = label;
+        setText(button, label);
         button.dataset.action = name;
         button.addEventListener('click', handler);
         parent.appendChild(button);
         return button;
       }
-      const all = action('Выбрать все', 'all', tools, () => {
+      const all = action('all', 'all', tools, () => {
         for (const box of choices.querySelectorAll('input[data-profile]')) box.checked = true;
       });
-      const none = action('Снять все', 'none', tools, () => {
+      const none = action('none', 'none', tools, () => {
         for (const box of choices.querySelectorAll('input[data-profile]')) box.checked = false;
       });
-      const create = action('+ Новый профиль', 'create-profile', additions, () => {
+      const create = action('newProfile', 'create-profile', additions, () => {
         if (typeof openProfileCreate !== 'function') {
-          error.textContent = 'Создание профиля недоступно в этой версии WebUI.';
+          setText(error, 'newProfileUnavailable');
           error.hidden = false;
           return;
         }
         dialog.close('create-profile');
       });
       create.disabled = typeof openProfileCreate !== 'function';
-      create.title = create.disabled ? 'Создание профиля недоступно в этой версии WebUI'
-        : 'Открыть штатную форму WebUI. Несохранённые галочки не применяются.';
-      action('Отмена', 'cancel', footer, () => dialog.close());
-      const save = action('Сохранить', 'save', footer, () => {
+      const localizeCreateTitle = () => {
+        create.title = text(create.disabled ? 'newProfileUnavailable' : 'newProfileHint');
+      };
+      localizeCreateTitle();
+      action('cancel', 'cancel', footer, () => dialog.close());
+      const save = action('save', 'save', footer, () => {
         const names = [...choices.querySelectorAll('input[data-profile]:checked')].map(box => box.dataset.profile);
         const ok = storage.set('selectedProfiles', names);
         const persisted = storage.get('selectedProfiles', null);
         if (!ok || JSON.stringify(persisted) !== JSON.stringify(names)) {
-          error.textContent = 'Не удалось сохранить выбор. Проверьте, разрешено ли браузеру сохранять данные сайта.';
+          setText(error, 'selectionError');
           error.hidden = false;
           return;
         }
@@ -267,7 +354,10 @@
       document.body.appendChild(dialog);
       let finish;
       const closed = new Promise(resolve => { finish = resolve; });
-      editor = {dialog, closed};
+      editor = {dialog, closed, localize() {
+        [title, hint, choices, error, ...dialog.querySelectorAll('button[data-action]')].forEach(renderText);
+        localizeCreateTitle();
+      }};
       gear.setAttribute('aria-expanded', 'true');
       dialog.addEventListener('close', () => {
         const creating = dialog.returnValue === 'create-profile';
@@ -280,7 +370,7 @@
         if (creating) setTimeout(() => {
           try { openProfileCreate(); }
           catch (_) {
-            status.textContent = 'Не удалось открыть форму создания профиля.';
+            setText(status, 'formError');
             try { if (typeof showToast === 'function') showToast(status.textContent); } catch (_) { /* Host notification is optional. */ }
           }
         }, 0);
@@ -288,8 +378,9 @@
       try { dialog.showModal(); } catch (_) { dialog.remove(); editor = null; gear.setAttribute('aria-expanded', 'false'); finish(); return closed; }
       refresh(true).then(() => {
         if (!dialog.isConnected || !dialog.open) return;
-        if (!data) { choices.textContent = 'Не удалось загрузить профили. Закройте окно и попробуйте ещё раз.'; return; }
+        if (!data) { setText(choices, 'profilesError'); return; }
         const selected = selection();
+        textBindings.delete(choices);
         choices.replaceChildren();
         for (const profile of availableProfiles()) {
           const label = document.createElement('label');
@@ -428,7 +519,7 @@
       // The sidebar may be showing the CLI tab, or its refresh may have failed.
       const payload = await api('/api/sessions?sidebar_source=webui&exclude_hidden=1', sessionListOptions);
       if (payload?.active_profile !== name || payload.all_profiles !== false || !Array.isArray(payload.sessions)) {
-        throw new Error('Не удалось получить список чатов профиля');
+        throw new Error(text('chatsError'));
       }
       return payload.sessions;
     }
@@ -437,7 +528,7 @@
       // Same native branch as opening a row in the All profiles sidebar.
       // WebUI captures this intent synchronously, before its first await.
       if (typeof _profileSwitchOpeningExistingSession !== 'boolean') {
-        throw new Error('Открытие чата между профилями недоступно');
+        throw new Error(text('crossProfileUnavailable'));
       }
       const previous = _profileSwitchOpeningExistingSession;
       _profileSwitchOpeningExistingSession = true;
@@ -469,7 +560,7 @@
         (typeof _newSessionInFlight !== 'undefined' && _newSessionInFlight);
       const overtaken = () => nativeBusy() || activeProfile() !== from || replaced(switchGen);
       pending = name;
-      status.textContent = `Переключение на профиль ${name}`;
+      setText(status, 'switching', name);
       sync();
       try {
         if (typeof closeProfileDropdown === 'function') closeProfileDropdown();
@@ -479,32 +570,32 @@
         if (!hasSaved) {
           const payload = await api('/api/sessions?all_profiles=1&sidebar_source=webui&exclude_hidden=1', sessionListOptions);
           if (overtaken()) {
-            status.textContent = '';
+            setText(status);
             return;
           }
           if (payload?.all_profiles !== true || !Array.isArray(payload.sessions)) {
-            throw new Error('Не удалось получить список чатов профиля');
+            throw new Error(text('chatsError'));
           }
           target = chooseExistingSession(payload.sessions, name, null);
         }
         rememberCurrentSession(currentSession());
         if (target || hasSaved) {
-          if (typeof loadSession !== 'function') throw new Error('Открытие чата недоступно');
+          if (typeof loadSession !== 'function') throw new Error(text('openChatUnavailable'));
           // The loader's own draft write would run under the destination profile.
           // Flush before switching, while WebUI still authorizes the source SID.
           await saveDepartingDraft(sourceSid);
           if (overtaken()) {
-            status.textContent = '';
+            setText(status);
             return;
           }
           const before = sidebarRows();
           const nextGen = switchGen === null ? null : switchGen + 1;
           const ok = await switchForExistingChat(name);
           if (replaced(nextGen)) {
-            status.textContent = '';
+            setText(status);
             return;
           }
-          if (ok !== true || activeProfile() !== name) throw new Error('Не удалось переключить профиль');
+          if (ok !== true || activeProfile() !== name) throw new Error(text('switchError'));
 
           if (hasSaved) {
             let rows;
@@ -519,7 +610,7 @@
               throw error;
             }
             if (replaced(nextGen) || nativeBusy() || activeProfile() !== name) {
-              status.textContent = '';
+              setText(status);
               return;
             }
             target = chooseExistingSession(rows, name, saved);
@@ -528,29 +619,29 @@
           if (target) {
             await loadSession(target.session_id, {skipProfileResolve: true});
             if (activeProfile() !== name || currentSession()?.session_id === sourceSid || !currentSession()) {
-              throw new Error('Не удалось открыть чат профиля');
+              throw new Error(text('openChatError'));
             }
             rememberCurrentSession(currentSession());
           } else if (sourceSid) {
             // Only a confirmed successful scoped list may take the same
             // new-chat fallback that a normal WebUI profile switch would use.
-            if (typeof newSession !== 'function') throw new Error('Создание чата недоступно');
+            if (typeof newSession !== 'function') throw new Error(text('newChatUnavailable'));
             const workspaceVisible = typeof _workspacePanelMode !== 'undefined' && _workspacePanelMode !== 'closed';
             await newSession(false, {awaitWorkspaceLoad: workspaceVisible, worktree: false});
             if (activeProfile() !== name || currentSession()?.session_id === sourceSid || !currentSession()) {
-              throw new Error('Не удалось открыть профиль');
+              throw new Error(text('openProfileError'));
             }
           }
         } else {
           await switchToProfile(name);
           if (activeProfile() !== name) {
-            status.textContent = 'Не удалось переключить профиль';
+            setText(status, 'switchError');
             return;
           }
         }
-        status.textContent = `Активный профиль: ${activeProfile()}`;
+        setText(status, 'active', activeProfile());
       } catch (_) {
-        status.textContent = 'Не удалось открыть профиль. Повторите попытку.';
+        setText(status, 'retry');
         if (typeof showToast === 'function') showToast(status.textContent);
       } finally {
         pending = '';
@@ -576,7 +667,7 @@
           button.className = 'hpb-button';
           button.dataset.profile = p.name;
           button.textContent = p.name;
-          button.title = `Переключить на профиль ${p.name}${storage ? '. Перетащите мышью, чтобы изменить порядок' : ''}`;
+          localizeButton(button);
           button.addEventListener('click', () => choose(p.name));
           list.appendChild(button);
         }
@@ -615,7 +706,7 @@
           sync();
         } catch (_) {
           // Do not invent profile names or fall back to unauthenticated requests.
-          status.textContent = 'Не удалось обновить список профилей';
+          setText(status, 'refreshError');
         }
       })().finally(() => { loading = null; });
       return loading;

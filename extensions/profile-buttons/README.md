@@ -1,8 +1,10 @@
 # Profile Buttons
 
-Profile Buttons adds a configurable row above the chat input for people who work across multiple Hermes profiles. Click a profile to reopen its last chat, or its most recent non-empty WebUI chat if there is no saved one. Use the gear to choose which buttons appear, and drag them to reorder. The settings dialog uses Russian labels.
+Profile Buttons adds a configurable row above the chat input for people who work across multiple Hermes profiles. Click a profile to reopen its last chat, or its most recent non-empty WebUI chat if there is no saved one. Use the gear to choose which buttons appear, and drag them to reorder. The extension follows the WebUI language without a reload: Russian for Russian WebUI, English for all other languages.
 
 ![Profile buttons above the chat input](screenshots/desktop.png)
+
+[English settings](screenshots/settings.png)
 
 ## Install and remove
 
