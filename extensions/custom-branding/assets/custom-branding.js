@@ -158,6 +158,11 @@
   let observer = null;
   let picker = null;
   let lastAnchor = null;
+  let repositionFrame = 0;
+  let repositionStartedAt = 0;
+  let repositionDeadline = 0;
+  let previousAnchorRect = null;
+  let stableAnchorFrames = 0;
   let requestedFocusKey = null;
   let requestedFocusFallback = null;
 
@@ -341,6 +346,8 @@
   // ── picker popover ─────────────────────────────────────────────────────────
   function closePicker() {
     if (picker) { picker.remove(); picker = null; }
+    if (repositionFrame) window.cancelAnimationFrame(repositionFrame);
+    repositionFrame = 0; previousAnchorRect = null; stableAnchorFrames = 0;
     if (configureResolve) { const finish = configureResolve; configureResolve = null; finish(); }
     window.removeEventListener('resize', reposition);
     document.removeEventListener('pointerdown', outside, true);
@@ -627,7 +634,39 @@
     if (s) s.textContent = msg || '';
   }
 
-  function reposition() { position(lastAnchor); }
+  function reposition() {
+    if (!picker) return;
+    if (!lastAnchor) { position(null); return; }
+    // Responsive Settings can move its Configure button after the resize event
+    // while the panel finishes reflowing. Follow its rect briefly, then stop
+    // after the geometry has settled so the popover does not keep a stale x/y.
+    repositionStartedAt = Date.now();
+    repositionDeadline = Date.now() + 1200;
+    previousAnchorRect = null;
+    stableAnchorFrames = 0;
+    if (!repositionFrame) repositionFrame = window.requestAnimationFrame(trackPosition);
+  }
+  function trackPosition() {
+    repositionFrame = 0;
+    if (!picker) return;
+    position(lastAnchor);
+    const anchorRect = lastAnchor?.getBoundingClientRect();
+    const current = anchorRect && {
+      left: anchorRect.left, top: anchorRect.top,
+      right: anchorRect.right, bottom: anchorRect.bottom,
+      width: anchorRect.width, height: anchorRect.height
+    };
+    const unchanged = current && previousAnchorRect &&
+      Object.keys(current).every((key) => Math.abs(current[key] - previousAnchorRect[key]) < 0.25);
+    stableAnchorFrames = unchanged ? stableAnchorFrames + 1 : 0;
+    previousAnchorRect = current;
+    if ((Date.now() - repositionStartedAt < 500 || stableAnchorFrames < 3) && Date.now() < repositionDeadline) {
+      repositionFrame = window.requestAnimationFrame(trackPosition);
+    } else {
+      previousAnchorRect = null;
+      stableAnchorFrames = 0;
+    }
+  }
   function position(anchor) {
     if (!picker) return;
     if (!anchor) { picker.style.left = Math.max(8, (window.innerWidth - (picker.offsetWidth || 360)) / 2) + 'px'; picker.style.top = '8px'; return; }

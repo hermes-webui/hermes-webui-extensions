@@ -8,6 +8,7 @@ const effective = {active:true, name:'Team Console', icon_512:imagePath, revisio
 const state = {api_version:1, provider_available:true, can_manage:true, can_upload:true, name_supported:true,
   config:{enabled:true, instance_name:'Team Console', manages_instance_name:true, image_revision:'a'.repeat(64)}, effective};
 const tick = () => new Promise(r => setTimeout(r, 30));
+const wait = ms => new Promise(r => setTimeout(r, ms));
 const copy = v => structuredClone(v);
 let unhandled = 0;
 process.on('unhandledRejection', error => { unhandled++; console.error('Unhandled rejection: '+error.message); });
@@ -155,7 +156,29 @@ test('Configure uses disabled opener geometry and focus stays in the picker thro
   assert.match(w.document.querySelector('.hwx-branding-save-status').textContent,/Changed elsewhere/);
   assert.ok(w.document.querySelector('.hwx-branding-picker'));
   assert.equal(nameInput(w).value,'Pending draft');
-  const trigger=w.document.getElementById('configure'); trigger.disabled=false;
+  const trigger=w.document.getElementById('configure');
+  let anchorLeft=120;
+  trigger.getBoundingClientRect=()=>({left:anchorLeft,top:80,right:anchorLeft+100,bottom:110,width:100,height:30});
+  Object.defineProperty(picker,'offsetWidth',{configurable:true,get:()=>360});
+  const viewport=(width,height)=>{
+    Object.defineProperty(w,'innerWidth',{configurable:true,value:width});
+    Object.defineProperty(w,'innerHeight',{configurable:true,value:height});
+  };
+  viewport(390,664); w.dispatchEvent(new w.Event('resize')); await wait(650);
+  assert.equal(picker.style.left,'22px'); // 360px popover clamped inside 390px viewport.
+  assert.match(w.document.querySelector('.hwx-branding-save-status').textContent,/Changed elsewhere/);
+  assert.equal(nameInput(w).value,'Pending draft');
+  viewport(1440,900); w.dispatchEvent(new w.Event('resize'));
+  setTimeout(()=>{anchorLeft=1037.5;},120); await wait(650);
+  assert.equal(picker.style.left,'1037.5px');
+  assert.match(w.document.querySelector('.hwx-branding-save-status').textContent,/Changed elsewhere/);
+  assert.equal(nameInput(w).value,'Pending draft');
+  viewport(390,664); w.dispatchEvent(new w.Event('resize'));
+  setTimeout(()=>{anchorLeft=10;},120); await wait(650);
+  assert.equal(picker.style.left,'10px');
+  assert.match(w.document.querySelector('.hwx-branding-save-status').textContent,/Changed elsewhere/);
+  assert.equal(nameInput(w).value,'Pending draft');
+  trigger.disabled=false;
   button(w,'Close').click(); assert.equal(w.document.activeElement,trigger);
 }));
 test('personal Remove rebuild restores focus to that section Upload control',()=>use({bootstrap:null,value:null,status:404},async({w,open})=>{
