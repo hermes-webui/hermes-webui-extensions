@@ -47,32 +47,64 @@ def visible_bounds(page):
 
 
 def save_contrast_samples(page):
-    return page.locator(".hwx-branding-btn--primary").evaluate("""button => {
-      const root = document.documentElement;
-      const dark = root.classList.contains('dark');
-      const skin = root.getAttribute('data-skin');
+    button = page.locator(".hwx-branding-btn--primary")
+    original = page.evaluate("""() => ({
+      dark: document.documentElement.classList.contains('dark'),
+      skin: document.documentElement.getAttribute('data-skin')
+    })""")
+
+    def set_theme(dark, skin):
+        page.evaluate("""({dark, skin}) => {
+          const root = document.documentElement;
+          root.classList.toggle('dark', dark);
+          if (skin === null) root.removeAttribute('data-skin');
+          else root.setAttribute('data-skin', skin);
+          window.__hwxContrastWait = {started: performance.now(), snapshot: null, stable: 0};
+        }""", {"dark": dark, "skin": skin})
+        page.wait_for_function("""() => {
+          const state = window.__hwxContrastWait;
+          const button = document.querySelector('.hwx-branding-btn--primary');
+          if (!state || !button) return false;
+          const style = getComputedStyle(button);
+          const snapshot = style.color + '|' + style.backgroundColor;
+          const list = value => value.split(',').map(part => {
+            const text = part.trim();
+            return text.endsWith('ms') ? parseFloat(text) : parseFloat(text) * 1000;
+          });
+          const durations = list(style.transitionDuration);
+          const delays = list(style.transitionDelay);
+          const transitionMs = Math.max(0, ...durations.map((duration, index) =>
+            duration + (delays[index % delays.length] || 0)));
+          if (snapshot === state.snapshot) state.stable += 1;
+          else { state.snapshot = snapshot; state.stable = 0; }
+          return performance.now() - state.started >= transitionMs + 40 && state.stable >= 2;
+        }""", timeout=1500, polling=50)
+
+    def measure(name):
+        return button.evaluate("""(button, name) => {
       const rgb = value => value.match(/[\\d.]+/g).slice(0, 3).map(Number);
       const luminance = value => value.map(channel => {
         channel /= 255;
         return channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4;
       }).reduce((sum, channel, index) => sum + channel * [.2126, .7152, .0722][index], 0);
-      const measure = name => {
-        const style = getComputedStyle(button);
-        const a = luminance(rgb(style.color)), b = luminance(rgb(style.backgroundColor));
-        return {theme: name, text: style.color, background: style.backgroundColor,
-          ratio: Number(((Math.max(a, b) + .05) / (Math.min(a, b) + .05)).toFixed(2))};
-      };
-      const samples = [];
-      root.classList.remove('dark'); root.removeAttribute('data-skin');
-      samples.push(measure('default light'));
-      root.classList.add('dark');
-      samples.push(measure('default dark'));
-      root.classList.remove('dark'); root.setAttribute('data-skin', 'ares');
-      samples.push(measure('Ares light'));
-      root.classList.toggle('dark', dark);
-      if (skin === null) root.removeAttribute('data-skin'); else root.setAttribute('data-skin', skin);
-      return samples;
-    }""")
+      const style = getComputedStyle(button);
+      const a = luminance(rgb(style.color)), b = luminance(rgb(style.backgroundColor));
+      return {theme: name, text: style.color, background: style.backgroundColor,
+        ratio: Number(((Math.max(a, b) + .05) / (Math.min(a, b) + .05)).toFixed(2))};
+    }""", name)
+
+    samples = []
+    try:
+        for dark, skin, name in (
+            (False, None, "default light"),
+            (True, None, "default dark"),
+            (False, "ares", "Ares light"),
+        ):
+            set_theme(dark, skin)
+            samples.append(measure(name))
+    finally:
+        set_theme(original["dark"], original["skin"])
+    return samples
 
 
 def shot(page, evidence, label, width):
@@ -312,8 +344,9 @@ extensions.install_extension('custom-branding','https://hermes-webui.github.io/h
                         page.goto(url, wait_until="domcontentloaded")
                         configure(page)
                         contrasts = save_contrast_samples(page)
-                        assert all(sample["ratio"] >= 4.5 for sample in contrasts), contrasts
                         results["save_contrast"].extend(contrasts)
+                        print("SAVE CONTRAST", json.dumps(contrasts), flush=True)
+                        assert all(sample["ratio"] >= 4.5 for sample in contrasts), contrasts
                         initial_manifest = c.request.get(url + "/manifest.json").json()
                         page.locator("#hwxSharedName").fill("Team Console")
                         page.get_by_label("Remove this name").check()
