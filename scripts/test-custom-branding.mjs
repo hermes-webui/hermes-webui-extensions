@@ -163,12 +163,15 @@ test('personal Remove rebuild restores focus to that section Upload control',()=
   assert.equal(w.document.activeElement.dataset.focusKey,'personal-logo-upload');
   assert.equal(w.document.querySelectorAll('.hwx-branding-personal-heading').length,0);
 }));
-test('targeted editor copy has one recovery action, explicit image labels and Reset reload warning',()=>use({},async({w,open,setReply})=>{
+test('targeted editor copy has one recovery action, distinct image labels and Reset reload warning',()=>use({value:{...state,config:{...state.config,enabled:false},effective:{...effective,active:false}}},async({w,open,setReply})=>{
   await open();
   assert.match(w.document.querySelector('.hwx-branding-preview-row').textContent,/Shared image:/);
   assert.equal(w.document.querySelectorAll('.hwx-branding-checkbox-row').length,2);
   assert.ok(button(w,'Save').classList.contains('hwx-branding-btn--primary'));
   assert.ok(w.document.querySelector('.hwx-branding-destructive'));
+  assert.ok(w.document.querySelector('.hwx-branding-personal-heading'));
+  for (const label of ['Upload shared image','Upload personal logo','Upload personal favicon']) assert.ok(button(w,label));
+  assert.match(w.document.querySelector('.hwx-branding-picker').textContent,/reloads this page/i);
   let confirmation=''; w.confirm=message=>{confirmation=message;return false;};
   button(w,'Reset shared branding…').click();
   assert.match(confirmation,/The page will reload/);
@@ -198,7 +201,9 @@ test('partial image success keeps draft, reports the result, never uploads it ag
 }));
 test('provider unavailable still permits explicit disable and reset',()=>use({value:{...state,provider_available:false,can_upload:false,effective:{...effective,active:false,icon_512:null}}},async({w,open,requests})=>{
   await open();assert.equal(nameInput(w).disabled,true);assert.equal(button(w,'Disable sharing').disabled,false);
-  assert.equal(button(w,'Reset shared branding…').disabled,false);button(w,'Disable sharing').click();await tick();
+  assert.equal(button(w,'Reset shared branding…').disabled,false);
+  let confirmation='';w.confirm=message=>{confirmation=message;return true;};
+  button(w,'Disable sharing').click();await tick();assert.match(confirmation,/page will reload/i);
   assert.deepEqual(JSON.parse(requests.find(r=>r.options.method==='POST').options.body),{enabled:false});
 }));
 test('personal disclosure uses plain text without a missing disclosure marker',()=>use({},async({w,open})=>{

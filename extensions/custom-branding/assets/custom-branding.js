@@ -527,7 +527,7 @@
     status.classList.toggle('hwx-branding-save-status--error', !busy && !etag); section.appendChild(status);
     if (!etag && !readError) button('Refresh shared settings', readShared);
     if (providerMissing && management.config.enabled) button('Disable sharing', () => {
-      draft.enabled = false; draftDirty = true; writeSharedDisabled();
+      writeSharedDisabled();
     }, disabled);
     const destructive = document.createElement('div'); destructive.className = 'hwx-branding-destructive';
     section.appendChild(destructive);
@@ -539,6 +539,7 @@
   async function writeSharedDisabled() {
     if (busy || !etag || !management?.can_manage) return;
     if (!window.confirm('Disable shared branding? The page will reload.')) return;
+    if (draft) { draft.enabled = false; draftDirty = true; }
     busy = true; ++readEpoch; rebuildPicker();
     try { await postShared({enabled: false}); location.reload(); }
     catch (_) { etag = null; saveMessage = 'Save could not be confirmed. Refresh shared settings before trying again.'; }
