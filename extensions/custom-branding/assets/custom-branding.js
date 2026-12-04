@@ -121,7 +121,7 @@
     if (!reset && pending.file && (!management.can_upload || !management.provider_available)) return;
     if (!reset && pending.enabled && !management.config.enabled &&
         !window.confirm('Enable shared branding? The name and image will be public for all devices.')) return;
-    if (reset && !window.confirm('Reset shared images and the branding-owned name? Personal browser images are retained.')) return;
+    if (reset && !window.confirm('Reset shared images and the branding-owned name? Personal browser images are retained. The page will reload.')) return;
     ++readEpoch;
     busy = true;
     saveMessage = 'Saving…';
@@ -158,6 +158,13 @@
   let observer = null;
   let picker = null;
   let lastAnchor = null;
+  let requestedFocusKey = null;
+  let requestedFocusFallback = null;
+
+  function requestFocus(key, fallback = null) {
+    requestedFocusKey = key;
+    requestedFocusFallback = fallback;
+  }
 
   // ── storage helpers ──────────────────────────────────────────────────────
   function getLogo() {
@@ -338,12 +345,19 @@
     window.removeEventListener('resize', reposition);
     document.removeEventListener('pointerdown', outside, true);
     document.removeEventListener('keydown', esc, true);
+    requestedFocusKey = null;
+    requestedFocusFallback = null;
     // restore focus to the trigger the picker was opened from (a11y)
     if (lastAnchor && typeof lastAnchor.focus === 'function') { try { lastAnchor.focus(); } catch (_) {} }
     lastAnchor = null;
   }
-  function outside(ev) { if (picker && !picker.contains(ev.target)) closePicker(); }
-  function esc(ev) { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); closePicker(); } }
+  function outside(ev) { if (!busy && picker && !picker.contains(ev.target)) closePicker(); }
+  function esc(ev) {
+    if (ev.key === 'Escape') {
+      ev.preventDefault(); ev.stopPropagation();
+      if (!busy) closePicker();
+    }
+  }
 
   function makeSection(labelText, currentValue, kind, maxDim, maxBytes) {
     const section = document.createElement('div');
@@ -385,7 +399,12 @@
     uploadBtn.type = 'button';
     uploadBtn.className = 'hwx-branding-btn';
     uploadBtn.textContent = currentValue ? 'Change…' : 'Upload…';
-    uploadBtn.addEventListener('click', () => input.click());
+    uploadBtn.setAttribute('aria-label', `${currentValue ? 'Change' : 'Upload'} personal ${kind}`);
+    uploadBtn.dataset.focusKey = `personal-${kind}-upload`;
+    uploadBtn.addEventListener('click', () => {
+      requestFocus(uploadBtn.dataset.focusKey);
+      input.click();
+    });
 
     input.addEventListener('change', () => {
       const f = input.files && input.files[0];
@@ -410,7 +429,11 @@
       clearBtn.type = 'button';
       clearBtn.className = 'hwx-branding-btn hwx-branding-btn--clear';
       clearBtn.textContent = 'Remove';
+      clearBtn.setAttribute('aria-label', `Remove personal ${kind}`);
+      clearBtn.dataset.focusKey = `personal-${kind}-remove`;
+      clearBtn.dataset.focusFallback = `personal-${kind}-upload`;
       clearBtn.addEventListener('click', () => {
+        requestFocus(clearBtn.dataset.focusKey, clearBtn.dataset.focusFallback);
         if (kind === 'favicon') setFavicon(''); else setLogo('');
         rebuildPicker();
       });
@@ -431,7 +454,7 @@
       return section;
     }
     ensureDraft();
-    info.textContent = management.provider_available ? 'The shared name and image are public. Upload happens only when you save.' :
+    info.textContent = management.provider_available ? 'Shared branding applies to all devices when enabled. Upload happens only when you save.' :
       "Shared branding isn't active on this server.";
     const disabled = busy || !etag;
     const providerMissing = !management.provider_available;
@@ -447,7 +470,7 @@
     name.disabled = disabled || providerMissing || !management.name_supported;
     name.addEventListener('input', () => { draft.name = name.value; draftDirty = true; });
     nameLabel.appendChild(name); section.appendChild(nameLabel);
-    const adoptLabel = document.createElement('label');
+    const adoptLabel = document.createElement('label'); adoptLabel.className = 'hwx-branding-checkbox-row';
     const adopt = document.createElement('input'); adopt.type = 'checkbox'; adopt.checked = draft.adopt;
     adopt.disabled = name.disabled;
     adopt.addEventListener('change', () => { draft.adopt = adopt.checked; draftDirty = true; });
@@ -460,12 +483,11 @@
       img.src = current; img.alt = draft.file ? 'Prepared shared image' : 'Current shared image'; preview.appendChild(img);
     }
     const imageState = document.createElement('span');
-    imageState.textContent = draft.file ? 'Image ready to save' : management.config.image_revision ? 'Image set' : 'None';
+    imageState.textContent = `Shared image: ${draft.file ? 'Image ready to save' : management.config.image_revision ? 'Image set' : 'None'}`;
     preview.appendChild(imageState); section.appendChild(preview);
     const input = document.createElement('input');
     input.type = 'file'; input.accept = 'image/png'; input.hidden = true;
     input.dataset.sharedImage = '1';
-    input.dataset.focusKey = 'shared-image-upload';
     input.disabled = disabled || providerMissing || !management.can_upload;
     input.addEventListener('change', () => {
       const file = input.files?.[0]; if (!file) return;
@@ -475,7 +497,11 @@
       if (typeof URL.createObjectURL === 'function') previewURL = URL.createObjectURL(file);
       rebuildPicker();
     });
-    const upload = button('Upload…', () => input.click(), input.disabled);
+    const upload = button('Upload…', () => {
+      requestFocus('shared-image-upload');
+      input.click();
+    }, input.disabled);
+    upload.setAttribute('aria-label', 'Upload shared image');
     upload.dataset.focusKey = 'shared-image-upload';
     section.appendChild(input);
     const limits = document.createElement('p'); limits.textContent = 'Square PNG, 512–2048 px, max 2 MB'; section.appendChild(limits);
@@ -489,23 +515,30 @@
     enable.dataset.sharedEnabled = '1'; enable.dataset.focusKey = 'shared-enabled';
     enable.disabled = disabled || (providerMissing && !management.config.enabled);
     enable.addEventListener('change', () => { draft.enabled = enable.checked; draftDirty = true; });
+    enableLabel.className = 'hwx-branding-checkbox-row';
     enableLabel.append(enable, document.createTextNode(' Enable sharing')); section.appendChild(enableLabel);
     const reloadNote = document.createElement('p');
-    reloadNote.textContent = 'Saving reloads this page. Save other unfinished work first.'; section.appendChild(reloadNote);
+    reloadNote.textContent = 'Save, disable, or reset reloads this page. Save other unfinished work first.'; section.appendChild(reloadNote);
     const save = button('Save', () => writeShared(), disabled || providerMissing || (!!draft.file && !management.can_upload));
     save.dataset.focusKey = 'shared-save';
+    save.classList.add('hwx-branding-btn--primary');
     const status = document.createElement('div'); status.className = 'hwx-branding-save-status';
     status.setAttribute('role', 'status'); status.textContent = saveMessage;
     status.classList.toggle('hwx-branding-save-status--error', !busy && !etag); section.appendChild(status);
-    if (!etag) button('Refresh shared settings', readShared);
+    if (!etag && !readError) button('Refresh shared settings', readShared);
     if (providerMissing && management.config.enabled) button('Disable sharing', () => {
       draft.enabled = false; draftDirty = true; writeSharedDisabled();
     }, disabled);
-    button('Reset shared branding…', () => writeShared(true), disabled).classList.add('hwx-branding-btn--clear');
+    const destructive = document.createElement('div'); destructive.className = 'hwx-branding-destructive';
+    section.appendChild(destructive);
+    const reset = button('Reset shared branding…', () => writeShared(true), disabled);
+    reset.classList.add('hwx-branding-btn--clear');
+    destructive.appendChild(reset);
     return section;
   }
   async function writeSharedDisabled() {
     if (busy || !etag || !management?.can_manage) return;
+    if (!window.confirm('Disable shared branding? The page will reload.')) return;
     busy = true; ++readEpoch; rebuildPicker();
     try { await postShared({enabled: false}); location.reload(); }
     catch (_) { etag = null; saveMessage = 'Save could not be confirmed. Refresh shared settings before trying again.'; }
@@ -517,6 +550,7 @@
     const label = document.createElement('span'); label.textContent = 'Custom Branding'; title.appendChild(label);
     const close = document.createElement('button');
     close.type = 'button'; close.className = 'hwx-branding-btn hwx-branding-close'; close.textContent = '×';
+    close.disabled = busy;
     close.setAttribute('aria-label', 'Close'); close.addEventListener('click', closePicker);
     title.appendChild(close); frag.appendChild(title);
     if (management) frag.appendChild(sharedSection());
@@ -529,14 +563,16 @@
       frag.appendChild(retry);
     }
     if (sharedActive()) {
-      const personal = document.createElement('details');
-      const summary = document.createElement('summary'); summary.textContent = 'Personal images (paused while sharing is active)';
-      personal.appendChild(summary);
-      const note = document.createElement('p'); note.textContent = 'Your personal images are kept on this browser.'; personal.appendChild(note);
-      personal.open = personalOpen;
-      personal.addEventListener('toggle', () => { personalOpen = personal.open; position(lastAnchor); });
-      frag.appendChild(personal);
+      const note = document.createElement('p'); note.className = 'hwx-branding-personal-note';
+      note.textContent = 'Personal images are paused while sharing is active and are kept on this browser.';
+      frag.appendChild(note);
     } else {
+      if (management) {
+        const heading = document.createElement('strong');
+        heading.className = 'hwx-branding-personal-heading';
+        heading.textContent = 'Personal images (this browser only)';
+        frag.appendChild(heading);
+      }
       frag.appendChild(makeSection('Logo', getLogo(), 'logo', LOGO_MAX_DIM, LOGO_MAX_BYTES));
       frag.appendChild(makeSection('Favicon', getFavicon(), 'favicon', FAVICON_MAX_DIM, FAVICON_MAX_BYTES));
     }
@@ -544,7 +580,6 @@
     status.id = 'hwxBrandingStatus'; status.setAttribute('role', 'status'); frag.appendChild(status);
     return frag;
   }
-  let personalOpen = false;
   function focusPicker() {
     const target = picker?.querySelector('input[type=text]:not(:disabled), .hwx-branding-section button:not(:disabled)') || picker?.querySelector('button');
     try { target?.focus(); } catch (_) {}
@@ -553,16 +588,23 @@
     if (!picker) return;
     const active = document.activeElement;
     const focused = picker.contains(active);
-    const focusKey = focused ? active.dataset?.focusKey : null;
+    const focusKey = (focused && active.dataset?.focusKey) || requestedFocusKey;
+    const fallbackKey = (focused && active.dataset?.focusFallback) || requestedFocusFallback;
     picker.textContent = ''; picker.appendChild(buildPickerBody());
     position(lastAnchor);
-    if (focused) {
-      if (busy) picker.focus();
-      else {
-        const replacement = focusKey && [...picker.querySelectorAll('[data-focus-key]')]
-          .find((el) => el.dataset.focusKey === focusKey && !el.disabled);
-        if (replacement) replacement.focus(); else focusPicker();
-      }
+    requestedFocusKey = null;
+    requestedFocusFallback = null;
+    if (busy) picker.focus();
+    else if (focused) {
+      const keyed = [...picker.querySelectorAll('[data-focus-key]')];
+      const replacement = focusKey && keyed.find((el) => el.dataset.focusKey === focusKey && !el.disabled);
+      const fallback = fallbackKey && keyed.find((el) => el.dataset.focusKey === fallbackKey && !el.disabled);
+      if (replacement) replacement.focus(); else if (fallback) fallback.focus(); else focusPicker();
+    } else if (focusKey || fallbackKey) {
+      const keyed = [...picker.querySelectorAll('[data-focus-key]')];
+      const replacement = focusKey && keyed.find((el) => el.dataset.focusKey === focusKey && !el.disabled);
+      const fallback = fallbackKey && keyed.find((el) => el.dataset.focusKey === fallbackKey && !el.disabled);
+      if (replacement) replacement.focus(); else if (fallback) fallback.focus();
     }
   }
   function openPicker(anchor) {

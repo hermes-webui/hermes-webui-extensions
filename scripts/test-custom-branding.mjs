@@ -35,9 +35,11 @@ async function harness({bootstrap={api_version:1,effective}, value=state, status
     return {ok:result.status===200,status:result.status,headers:{get:()=> result.etag || '"exact-etag"'},json:async()=>copy(result.value)};
   };
   w.eval(source); await tick();
-  return {w,dom,errors,requests,setReply:fn=>{reply=fn;},async open(){
-    const anchor=w.document.getElementById('configure'); anchor.focus();
+  return {w,dom,errors,requests,setReply:fn=>{reply=fn;},async open({disabledOpener=false}={}){
+    const anchor=w.document.getElementById('configure');
+    anchor.getBoundingClientRect=()=>({left:120,top:80,right:220,bottom:110,width:100,height:30});
     assert.equal(typeof configure,'function','Configure must always register');
+    if (disabledOpener) { anchor.focus(); anchor.disabled=true; anchor.blur(); w.document.body.tabIndex=-1; w.document.body.focus(); }
     configure({opener: anchor}); await tick();
   },close(){dom.window.close();}};
 }
@@ -122,22 +124,56 @@ test('Save stages image without upload then chains exact ETags and CSRF',()=>use
   assert.equal(posts[1].options.headers['If-Match'],'"step-1"');assert.equal(posts[1].options.headers['X-Hermes-CSRF-Token'],'test-only');
   assert.deepEqual(JSON.parse(posts[1].options.body),{instance_name:'Team Console',manages_instance_name:true,enabled:true});
 }));
-test('Configure uses its supplied opener and rebuilds preserve the triggering control focus',()=>use({},async({w,open,setReply})=>{
-  await open();
+test('Configure uses disabled opener geometry and focus stays in the picker through pending Save',()=>use({},async({w,open,setReply})=>{
+  await open({disabledOpener:true});
+  const picker=w.document.querySelector('.hwx-branding-picker');
+  assert.equal(picker.style.left,'120px'); assert.equal(picker.style.top,'116px');
   assert.equal(w.document.activeElement.id,'hwxSharedName');
   const upload=button(w,'Upload…');
-  upload.focus();
+  upload.click();
+  w.document.body.focus();
   const file=w.document.querySelector('[data-shared-image]');
   Object.defineProperty(file,'files',{value:[new w.File(['png'],'shared.png',{type:'image/png'})]});
   file.dispatchEvent(new w.Event('change'));
   assert.equal(w.document.activeElement.dataset.focusKey,'shared-image-upload');
+  nameInput(w).value='Pending draft'; nameInput(w).dispatchEvent(new w.Event('input'));
   let finish;
   setReply(()=>new Promise(resolve=>{finish=resolve;}));
+  w.document.body.focus(); // Model mouse activation in engines that do not focus the button.
   button(w,'Save').click(); await tick();
   assert.equal(w.document.activeElement,w.document.querySelector('.hwx-branding-picker'));
+  for (const key of ['Enter',' ']) {
+    w.document.dispatchEvent(new w.KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
+    assert.ok(w.document.querySelector('.hwx-branding-picker'));
+  }
+  w.document.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+  assert.ok(w.document.querySelector('.hwx-branding-picker'));
+  assert.equal(button(w,'Close').disabled,true);
   finish({status:412,value:state}); await tick();
   assert.match(w.document.querySelector('.hwx-branding-save-status').textContent,/Changed elsewhere/);
   assert.ok(w.document.querySelector('.hwx-branding-picker'));
+  assert.equal(nameInput(w).value,'Pending draft');
+  const trigger=w.document.getElementById('configure'); trigger.disabled=false;
+  button(w,'Close').click(); assert.equal(w.document.activeElement,trigger);
+}));
+test('personal Remove rebuild restores focus to that section Upload control',()=>use({bootstrap:null,value:null,status:404},async({w,open})=>{
+  await open();
+  const remove=button(w,'Remove'); assert.equal(remove.dataset.focusKey,'personal-logo-remove');
+  remove.focus(); remove.click();
+  assert.equal(w.document.activeElement.dataset.focusKey,'personal-logo-upload');
+  assert.equal(w.document.querySelectorAll('.hwx-branding-personal-heading').length,0);
+}));
+test('targeted editor copy has one recovery action, explicit image labels and Reset reload warning',()=>use({},async({w,open,setReply})=>{
+  await open();
+  assert.match(w.document.querySelector('.hwx-branding-preview-row').textContent,/Shared image:/);
+  assert.equal(w.document.querySelectorAll('.hwx-branding-checkbox-row').length,2);
+  assert.ok(button(w,'Save').classList.contains('hwx-branding-btn--primary'));
+  assert.ok(w.document.querySelector('.hwx-branding-destructive'));
+  let confirmation=''; w.confirm=message=>{confirmation=message;return false;};
+  button(w,'Reset shared branding…').click();
+  assert.match(confirmation,/The page will reload/);
+  button(w,'Close').click(); setReply(async()=>{throw new Error('offline');}); await open();
+  assert.equal([...w.document.querySelectorAll('.hwx-branding-picker button')].filter(b=>b.textContent==='Retry'||b.textContent==='Refresh shared settings').length,1);
 }));
 test('missing normalizer disables upload only; missing provider still permits disable/reset',()=>use({value:{...state,can_upload:false}},async({w,open})=>{
   await open();assert.equal(button(w,'Save').disabled,false);assert.equal(w.document.querySelector('[data-shared-image]').disabled,true);
@@ -165,9 +201,9 @@ test('provider unavailable still permits explicit disable and reset',()=>use({va
   assert.equal(button(w,'Reset shared branding…').disabled,false);button(w,'Disable sharing').click();await tick();
   assert.deepEqual(JSON.parse(requests.find(r=>r.options.method==='POST').options.body),{enabled:false});
 }));
-test('details stay open after personal refresh and dialog body rebuild',()=>use({},async({w,open})=>{
-  await open();const details=w.document.querySelector('details');details.open=true;details.dispatchEvent(new w.Event('toggle'));
-  button(w,'Save').click();await tick();assert.equal(w.document.querySelector('details').open,true);
+test('personal disclosure uses plain text without a missing disclosure marker',()=>use({},async({w,open})=>{
+  await open();assert.equal(w.document.querySelector('details'),null);
+  assert.match(w.document.querySelector('.hwx-branding-personal-note').textContent,/paused while sharing is active/);
 }));
 test('untouched defaults follow a fresh read; typed drafts survive it',()=>use({},async({w,open,setReply})=>{
   await open();button(w,'Close').click();setReply(async()=>({status:200,value:{...state,config:{...state.config,instance_name:'Fresh name'}}}));
