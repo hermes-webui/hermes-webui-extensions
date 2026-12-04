@@ -38,7 +38,7 @@ async function harness({bootstrap={api_version:1,effective}, value=state, status
   return {w,dom,errors,requests,setReply:fn=>{reply=fn;},async open(){
     const anchor=w.document.getElementById('configure'); anchor.focus();
     assert.equal(typeof configure,'function','Configure must always register');
-    configure(); await tick();
+    configure({opener: anchor}); await tick();
   },close(){dom.window.close();}};
 }
 async function use(options, fn) {const h=await harness(options);try{await fn(h);assert.deepEqual(h.errors,[]);}finally{h.close();}}
@@ -121,6 +121,23 @@ test('Save stages image without upload then chains exact ETags and CSRF',()=>use
   assert.equal(posts[0].url,'https://example.test/prefix/api/instance-branding/image');assert.equal(posts[0].options.headers['If-Match'],'"exact-etag"');
   assert.equal(posts[1].options.headers['If-Match'],'"step-1"');assert.equal(posts[1].options.headers['X-Hermes-CSRF-Token'],'test-only');
   assert.deepEqual(JSON.parse(posts[1].options.body),{instance_name:'Team Console',manages_instance_name:true,enabled:true});
+}));
+test('Configure uses its supplied opener and rebuilds preserve the triggering control focus',()=>use({},async({w,open,setReply})=>{
+  await open();
+  assert.equal(w.document.activeElement.id,'hwxSharedName');
+  const upload=button(w,'Upload…');
+  upload.focus();
+  const file=w.document.querySelector('[data-shared-image]');
+  Object.defineProperty(file,'files',{value:[new w.File(['png'],'shared.png',{type:'image/png'})]});
+  file.dispatchEvent(new w.Event('change'));
+  assert.equal(w.document.activeElement.dataset.focusKey,'shared-image-upload');
+  let finish;
+  setReply(()=>new Promise(resolve=>{finish=resolve;}));
+  button(w,'Save').click(); await tick();
+  assert.equal(w.document.activeElement,w.document.querySelector('.hwx-branding-picker'));
+  finish({status:412,value:state}); await tick();
+  assert.match(w.document.querySelector('.hwx-branding-save-status').textContent,/Changed elsewhere/);
+  assert.ok(w.document.querySelector('.hwx-branding-picker'));
 }));
 test('missing normalizer disables upload only; missing provider still permits disable/reset',()=>use({value:{...state,can_upload:false}},async({w,open})=>{
   await open();assert.equal(button(w,'Save').disabled,false);assert.equal(w.document.querySelector('[data-shared-image]').disabled,true);

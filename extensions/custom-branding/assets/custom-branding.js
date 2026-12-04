@@ -465,6 +465,7 @@
     const input = document.createElement('input');
     input.type = 'file'; input.accept = 'image/png'; input.hidden = true;
     input.dataset.sharedImage = '1';
+    input.dataset.focusKey = 'shared-image-upload';
     input.disabled = disabled || providerMissing || !management.can_upload;
     input.addEventListener('change', () => {
       const file = input.files?.[0]; if (!file) return;
@@ -474,7 +475,8 @@
       if (typeof URL.createObjectURL === 'function') previewURL = URL.createObjectURL(file);
       rebuildPicker();
     });
-    button('Upload…', () => input.click(), input.disabled);
+    const upload = button('Upload…', () => input.click(), input.disabled);
+    upload.dataset.focusKey = 'shared-image-upload';
     section.appendChild(input);
     const limits = document.createElement('p'); limits.textContent = 'Square PNG, 512–2048 px, max 2 MB'; section.appendChild(limits);
     if (!management.can_upload && management.provider_available) {
@@ -484,12 +486,14 @@
     }
     const enableLabel = document.createElement('label');
     const enable = document.createElement('input'); enable.type = 'checkbox'; enable.checked = draft.enabled;
-    enable.dataset.sharedEnabled = '1'; enable.disabled = disabled || (providerMissing && !management.config.enabled);
+    enable.dataset.sharedEnabled = '1'; enable.dataset.focusKey = 'shared-enabled';
+    enable.disabled = disabled || (providerMissing && !management.config.enabled);
     enable.addEventListener('change', () => { draft.enabled = enable.checked; draftDirty = true; });
     enableLabel.append(enable, document.createTextNode(' Enable sharing')); section.appendChild(enableLabel);
     const reloadNote = document.createElement('p');
     reloadNote.textContent = 'Saving reloads this page. Save other unfinished work first.'; section.appendChild(reloadNote);
-    button('Save', () => writeShared(), disabled || providerMissing || (!!draft.file && !management.can_upload));
+    const save = button('Save', () => writeShared(), disabled || providerMissing || (!!draft.file && !management.can_upload));
+    save.dataset.focusKey = 'shared-save';
     const status = document.createElement('div'); status.className = 'hwx-branding-save-status';
     status.setAttribute('role', 'status'); status.textContent = saveMessage;
     status.classList.toggle('hwx-branding-save-status--error', !busy && !etag); section.appendChild(status);
@@ -547,10 +551,19 @@
   }
   function rebuildPicker() {
     if (!picker) return;
-    const focused = picker.contains(document.activeElement);
+    const active = document.activeElement;
+    const focused = picker.contains(active);
+    const focusKey = focused ? active.dataset?.focusKey : null;
     picker.textContent = ''; picker.appendChild(buildPickerBody());
     position(lastAnchor);
-    if (focused) focusPicker();
+    if (focused) {
+      if (busy) picker.focus();
+      else {
+        const replacement = focusKey && [...picker.querySelectorAll('[data-focus-key]')]
+          .find((el) => el.dataset.focusKey === focusKey && !el.disabled);
+        if (replacement) replacement.focus(); else focusPicker();
+      }
+    }
   }
   function openPicker(anchor) {
     closePicker();
@@ -664,8 +677,9 @@
       try {
         const handle = window.hermesExt?.register?.(EXT);
         if (typeof handle?.settings?.registerConfigure === 'function') {
-          const unregister = handle.settings.registerConfigure(() => new Promise((resolve) => {
-            openPicker(document.activeElement);
+          const unregister = handle.settings.registerConfigure((ctx) => new Promise((resolve) => {
+            const opener = ctx?.opener;
+            openPicker(opener instanceof Element && opener.isConnected ? opener : null);
             configureResolve = resolve;
           }));
           configureRegistered = typeof unregister === 'function';
