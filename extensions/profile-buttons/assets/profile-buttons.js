@@ -1,4 +1,4 @@
-/* Profile Buttons v1.5.0 — local Hermes WebUI extension, no host patches. */
+/* Profile Buttons — Hermes WebUI extension. */
 (() => {
   'use strict';
   const ID = 'hermes-profile-buttons';
@@ -15,7 +15,6 @@
       orderSaved: "Profile order saved",
       moving: "Moving {name}. Press Esc to cancel.",
       title: "Profile buttons",
-      hint: "Choose which profiles to show. Drag buttons in the row to reorder them. These settings stay in this browser. Hidden buttons do not disable profiles.",
       loading: "Loading profiles…",
       all: "Select all",
       none: "Clear selection",
@@ -36,7 +35,6 @@
       newChatUnavailable: "Creating chats is unavailable",
       openProfileError: "Could not open this profile",
       active: "Active profile: {name}",
-      retry: "Could not open this profile. Try again.",
       profileTip: "Switch to profile {name}",
       dragTip: "Drag to reorder",
       refreshError: "Could not refresh the profile list",
@@ -51,7 +49,6 @@
       orderSaved: "Ordine dei profili salvato",
       moving: "Spostamento di {name}. Premi Esc per annullare.",
       title: "Pulsanti dei profili",
-      hint: "Scegli quali profili mostrare. Trascina i pulsanti nella barra per riordinarli. Le impostazioni restano in questo browser. Nascondere un pulsante non disattiva il profilo.",
       loading: "Caricamento dei profili…",
       all: "Seleziona tutto",
       none: "Deseleziona tutto",
@@ -72,7 +69,6 @@
       newChatUnavailable: "Creazione di chat non disponibile",
       openProfileError: "Impossibile aprire questo profilo",
       active: "Profilo attivo: {name}",
-      retry: "Impossibile aprire questo profilo. Riprova.",
       profileTip: "Passa al profilo {name}",
       dragTip: "Trascina per riordinare",
       refreshError: "Impossibile aggiornare l’elenco dei profili",
@@ -87,7 +83,6 @@
       orderSaved: "プロフィールの順序を保存しました",
       moving: "{name} を移動中です。Esc キーでキャンセルできます。",
       title: "プロフィールボタン",
-      hint: "表示するプロフィールを選んでください。列のボタンをドラッグすると並べ替えられます。設定はこのブラウザーに保存されます。ボタンを非表示にしてもプロフィールは無効になりません。",
       loading: "プロフィールを読み込み中…",
       all: "すべて選択",
       none: "選択を解除",
@@ -108,7 +103,6 @@
       newChatUnavailable: "チャットを作成できません",
       openProfileError: "このプロフィールを開けませんでした",
       active: "使用中のプロフィール: {name}",
-      retry: "このプロフィールを開けませんでした。もう一度お試しください。",
       profileTip: "プロフィール {name} に切り替え",
       dragTip: "ドラッグして並べ替え",
       refreshError: "プロフィール一覧を更新できませんでした",
@@ -123,7 +117,6 @@
       orderSaved: "Порядок профилей сохранён",
       moving: "Перенос профиля {name}. Escape — отмена.",
       title: "Профили в полосе",
-      hint: "Отметьте нужные профили. Порядок кнопок меняется перетаскиванием мышью в полосе. Выбор и порядок сохраняются только в этом браузере и не отключают остальные профили.",
       loading: "Загрузка профилей…",
       all: "Выбрать все",
       none: "Снять все",
@@ -144,7 +137,6 @@
       newChatUnavailable: "Создание чата недоступно",
       openProfileError: "Не удалось открыть профиль",
       active: "Активный профиль: {name}",
-      retry: "Не удалось открыть профиль. Повторите попытку.",
       profileTip: "Переключить на профиль {name}",
       dragTip: "Перетащите мышью, чтобы изменить порядок",
       refreshError: "Не удалось обновить список профилей",
@@ -159,7 +151,6 @@
       orderSaved: "Orden de los perfiles guardado",
       moving: "Moviendo {name}. Pulsa Esc para cancelar.",
       title: "Botones de perfil",
-      hint: "Elige qué perfiles mostrar. Arrastra los botones de la fila para reordenarlos. Estos ajustes se guardan en este navegador. Ocultar un botón no desactiva el perfil.",
       loading: "Cargando perfiles…",
       all: "Seleccionar todo",
       none: "Borrar selección",
@@ -180,7 +171,6 @@
       newChatUnavailable: "No se pueden crear chats",
       openProfileError: "No se pudo abrir este perfil",
       active: "Perfil activo: {name}",
-      retry: "No se pudo abrir este perfil. Vuelve a intentarlo.",
       profileTip: "Cambiar al perfil {name}",
       dragTip: "Arrastra para reordenar",
       refreshError: "No se pudo actualizar la lista de perfiles",
@@ -195,7 +185,6 @@
       orderSaved: "Profilreihenfolge gespeichert",
       moving: "{name} wird verschoben. Drücken Sie Esc zum Abbrechen.",
       title: "Profilschaltflächen",
-      hint: "Wählen Sie die Profile aus, die angezeigt werden sollen. Ziehen Sie die Schaltflächen in der Leiste, um sie neu anzuordnen. Die Einstellungen bleiben in diesem Browser. Ausgeblendete Schaltflächen deaktivieren keine Profile.",
       loading: "Profile werden geladen…",
       all: "Alle auswählen",
       none: "Auswahl aufheben",
@@ -216,7 +205,6 @@
       newChatUnavailable: "Chats können nicht erstellt werden",
       openProfileError: "Dieses Profil konnte nicht geöffnet werden",
       active: "Aktives Profil: {name}",
-      retry: "Dieses Profil konnte nicht geöffnet werden. Versuchen Sie es erneut.",
       profileTip: "Zu Profil {name} wechseln",
       dragTip: "Zum Umsortieren ziehen",
       refreshError: "Die Profilliste konnte nicht aktualisiert werden",
@@ -231,7 +219,6 @@
       orderSaved: "已保存个人配置顺序",
       moving: "正在移动 {name}。按 Esc 取消。",
       title: "个人配置按钮",
-      hint: "选择要显示的个人配置。拖动栏中的按钮可调整顺序。设置仅保存在当前浏览器。隐藏按钮不会停用相应的个人配置。",
       loading: "正在加载个人配置…",
       all: "全选",
       none: "取消全选",
@@ -252,7 +239,6 @@
       newChatUnavailable: "无法新建聊天",
       openProfileError: "无法打开此个人配置",
       active: "当前个人配置：{name}",
-      retry: "无法打开此个人配置。请重试。",
       profileTip: "切换到个人配置 {name}",
       dragTip: "拖动以调整顺序",
       refreshError: "无法刷新个人配置列表",
@@ -267,7 +253,6 @@
       orderSaved: "已儲存設定檔順序",
       moving: "正在移動 {name}。按 Esc 取消。",
       title: "設定檔按鈕",
-      hint: "選擇要顯示的設定檔。拖曳列中的按鈕即可調整順序。設定只會保留在目前的瀏覽器。隱藏按鈕不會停用對應的設定檔。",
       loading: "正在載入設定檔…",
       all: "全選",
       none: "取消全選",
@@ -288,7 +273,6 @@
       newChatUnavailable: "無法新增聊天",
       openProfileError: "無法開啟此設定檔",
       active: "目前的設定檔：{name}",
-      retry: "無法開啟此設定檔。請再試一次。",
       profileTip: "切換至設定檔 {name}",
       dragTip: "拖曳以調整順序",
       refreshError: "無法重新整理設定檔清單",
@@ -303,7 +287,6 @@
       orderSaved: "Ordem dos perfis salva",
       moving: "Movendo {name}. Pressione Esc para cancelar.",
       title: "Botões de perfil",
-      hint: "Escolha quais perfis mostrar. Arraste os botões na barra para reordená-los. As configurações ficam neste navegador. Ocultar um botão não desativa o perfil.",
       loading: "Carregando perfis…",
       all: "Selecionar todos",
       none: "Limpar seleção",
@@ -324,7 +307,6 @@
       newChatUnavailable: "Não é possível criar conversas",
       openProfileError: "Não foi possível abrir este perfil",
       active: "Perfil ativo: {name}",
-      retry: "Não foi possível abrir este perfil. Tente novamente.",
       profileTip: "Alternar para o perfil {name}",
       dragTip: "Arraste para reordenar",
       refreshError: "Não foi possível atualizar a lista de perfis",
@@ -339,7 +321,6 @@
       orderSaved: "프로필 순서를 저장했습니다",
       moving: "{name} 이동 중입니다. 취소하려면 Esc 키를 누르세요.",
       title: "프로필 버튼",
-      hint: "표시할 프로필을 선택하세요. 버튼을 드래그하여 순서를 바꿀 수 있습니다. 설정은 이 브라우저에 저장됩니다. 버튼을 숨겨도 프로필은 비활성화되지 않습니다.",
       loading: "프로필 불러오는 중…",
       all: "모두 선택",
       none: "선택 해제",
@@ -360,7 +341,6 @@
       newChatUnavailable: "채팅을 만들 수 없습니다",
       openProfileError: "이 프로필을 열지 못했습니다",
       active: "활성 프로필: {name}",
-      retry: "이 프로필을 열지 못했습니다. 다시 시도하세요.",
       profileTip: "{name} 프로필로 전환",
       dragTip: "드래그하여 순서 변경",
       refreshError: "프로필 목록을 새로 고치지 못했습니다",
@@ -375,7 +355,6 @@
       orderSaved: "Ordre des profils enregistré",
       moving: "Déplacement de {name}. Appuyez sur Échap pour annuler.",
       title: "Boutons de profil",
-      hint: "Choisissez les profils à afficher. Faites glisser les boutons dans la rangée pour changer leur ordre. Ces réglages restent dans ce navigateur. Masquer un bouton ne désactive pas son profil.",
       loading: "Chargement des profils…",
       all: "Tout sélectionner",
       none: "Effacer la sélection",
@@ -396,7 +375,6 @@
       newChatUnavailable: "La création de conversations n’est pas disponible",
       openProfileError: "Impossible d’ouvrir ce profil",
       active: "Profil actif : {name}",
-      retry: "Impossible d’ouvrir ce profil. Réessayez.",
       profileTip: "Passer au profil {name}",
       dragTip: "Faire glisser pour réorganiser",
       refreshError: "Impossible d’actualiser la liste des profils",
@@ -411,7 +389,6 @@
       orderSaved: "Pořadí profilů uloženo",
       moving: "Přesouvá se {name}. Stisknutím Esc přesun zrušíte.",
       title: "Tlačítka profilů",
-      hint: "Vyberte profily, které chcete zobrazit. Pořadí změníte přetažením tlačítek na liště. Nastavení se ukládá v tomto prohlížeči. Skrytím tlačítka profil nevypnete.",
       loading: "Načítání profilů…",
       all: "Vybrat vše",
       none: "Zrušit výběr",
@@ -432,7 +409,6 @@
       newChatUnavailable: "Chaty nelze vytvářet",
       openProfileError: "Tento profil se nepodařilo otevřít",
       active: "Aktivní profil: {name}",
-      retry: "Tento profil se nepodařilo otevřít. Zkuste to znovu.",
       profileTip: "Přepnout na profil {name}",
       dragTip: "Přetažením změníte pořadí",
       refreshError: "Seznam profilů se nepodařilo obnovit",
@@ -447,7 +423,6 @@
       orderSaved: "Profil sırası kaydedildi",
       moving: "{name} taşınıyor. İptal etmek için Esc tuşuna basın.",
       title: "Profil düğmeleri",
-      hint: "Gösterilecek profilleri seçin. Sıralamayı değiştirmek için düğmeleri sürükleyin. Ayarlar bu tarayıcıda saklanır. Düğmeyi gizlemek profili devre dışı bırakmaz.",
       loading: "Profiller yükleniyor…",
       all: "Tümünü seç",
       none: "Seçimi temizle",
@@ -468,7 +443,6 @@
       newChatUnavailable: "Sohbet oluşturulamıyor",
       openProfileError: "Bu profil açılamadı",
       active: "Etkin profil: {name}",
-      retry: "Bu profil açılamadı. Tekrar deneyin.",
       profileTip: "{name} profiline geç",
       dragTip: "Sırayı değiştirmek için sürükleyin",
       refreshError: "Profil listesi yenilenemedi",
@@ -483,7 +457,6 @@
       orderSaved: "Zapisano kolejność profili",
       moving: "Przenoszenie {name}. Naciśnij Esc, aby anulować.",
       title: "Przyciski profili",
-      hint: "Wybierz profile, które mają być widoczne. Przeciągnij przyciski na pasku, aby zmienić ich kolejność. Ustawienia są zapisywane w tej przeglądarce. Ukrycie przycisku nie wyłącza profilu.",
       loading: "Wczytywanie profili…",
       all: "Zaznacz wszystko",
       none: "Wyczyść zaznaczenie",
@@ -504,7 +477,6 @@
       newChatUnavailable: "Nie można tworzyć rozmów",
       openProfileError: "Nie udało się otworzyć tego profilu",
       active: "Aktywny profil: {name}",
-      retry: "Nie udało się otworzyć tego profilu. Spróbuj ponownie.",
       profileTip: "Przełącz na profil {name}",
       dragTip: "Przeciągnij, aby zmienić kolejność",
       refreshError: "Nie udało się odświeżyć listy profili",
@@ -519,7 +491,6 @@
       orderSaved: "Đã lưu thứ tự hồ sơ",
       moving: "Đang di chuyển {name}. Nhấn Esc để hủy.",
       title: "Nút hồ sơ",
-      hint: "Chọn các hồ sơ muốn hiển thị. Kéo các nút trong hàng để đổi thứ tự. Cài đặt chỉ lưu trong trình duyệt này. Ẩn nút không vô hiệu hóa hồ sơ.",
       loading: "Đang tải hồ sơ…",
       all: "Chọn tất cả",
       none: "Bỏ chọn tất cả",
@@ -540,11 +511,29 @@
       newChatUnavailable: "Không thể tạo cuộc trò chuyện",
       openProfileError: "Không thể mở hồ sơ này",
       active: "Hồ sơ đang dùng: {name}",
-      retry: "Không thể mở hồ sơ này. Hãy thử lại.",
       profileTip: "Chuyển sang hồ sơ {name}",
       dragTip: "Kéo để đổi thứ tự",
       refreshError: "Không thể làm mới danh sách hồ sơ",
     },
+  };
+
+  const EDITOR_KEYS = ['editorHint', 'moveUp', 'moveDown', 'emptySelection', 'switchFailedFor'];
+  const EDITOR_COPY = {
+    en: ['Choose which profiles to show and use the arrows to reorder them. Settings stay in this browser.', 'Move up', 'Move down', 'Select at least one profile.', 'Could not open profile {name}.'],
+    it: ['Scegli i profili da mostrare e usa le frecce per riordinarli. Le impostazioni restano in questo browser.', 'Sposta su', 'Sposta giù', 'Seleziona almeno un profilo.', 'Impossibile aprire il profilo {name}.'],
+    ja: ['表示するプロフィールを選び、矢印で並べ替えます。設定はこのブラウザーに保存されます。', '上へ移動', '下へ移動', 'プロフィールを1つ以上選んでください。', 'プロフィール「{name}」を開けませんでした。'],
+    ru: ['Выберите профили для показа и меняйте их порядок стрелками. Настройки сохраняются в этом браузере.', 'Переместить выше', 'Переместить ниже', 'Выберите хотя бы один профиль.', 'Не удалось открыть профиль {name}.'],
+    es: ['Elige qué perfiles mostrar y usa las flechas para reordenarlos. Los ajustes se guardan en este navegador.', 'Subir', 'Bajar', 'Selecciona al menos un perfil.', 'No se pudo abrir el perfil {name}.'],
+    de: ['Wähle die sichtbaren Profile aus und sortiere sie mit den Pfeilen. Die Einstellungen bleiben in diesem Browser.', 'Nach oben', 'Nach unten', 'Wähle mindestens ein Profil aus.', 'Profil {name} konnte nicht geöffnet werden.'],
+    zh: ['选择要显示的个人配置，并使用箭头调整顺序。设置仅保存在此浏览器中。', '上移', '下移', '请至少选择一个个人配置。', '无法打开个人配置 {name}。'],
+    'zh-Hant': ['選擇要顯示的設定檔，並使用箭頭調整順序。設定只儲存在此瀏覽器。', '上移', '下移', '請至少選擇一個設定檔。', '無法開啟設定檔 {name}。'],
+    pt: ['Escolha quais perfis mostrar e use as setas para mudar a ordem. As configurações ficam neste navegador.', 'Mover para cima', 'Mover para baixo', 'Selecione pelo menos um perfil.', 'Não foi possível abrir o perfil {name}.'],
+    ko: ['표시할 프로필을 선택하고 화살표로 순서를 바꾸세요. 설정은 이 브라우저에 저장됩니다.', '위로 이동', '아래로 이동', '프로필을 하나 이상 선택하세요.', '프로필 {name}을(를) 열 수 없습니다.'],
+    fr: ['Choisissez les profils à afficher et utilisez les flèches pour les réordonner. Les réglages restent dans ce navigateur.', 'Monter', 'Descendre', 'Sélectionnez au moins un profil.', 'Impossible d’ouvrir le profil {name}.'],
+    cs: ['Vyberte profily k zobrazení a seřaďte je pomocí šipek. Nastavení zůstane v tomto prohlížeči.', 'Posunout nahoru', 'Posunout dolů', 'Vyberte alespoň jeden profil.', 'Profil {name} se nepodařilo otevřít.'],
+    tr: ['Gösterilecek profilleri seçin ve sıralarını oklarla değiştirin. Ayarlar bu tarayıcıda saklanır.', 'Yukarı taşı', 'Aşağı taşı', 'En az bir profil seçin.', '{name} profili açılamadı.'],
+    pl: ['Wybierz profile do wyświetlenia i zmień ich kolejność strzałkami. Ustawienia pozostają w tej przeglądarce.', 'Przenieś w górę', 'Przenieś w dół', 'Wybierz co najmniej jeden profil.', 'Nie udało się otworzyć profilu {name}.'],
+    vi: ['Chọn hồ sơ muốn hiển thị và dùng các mũi tên để đổi thứ tự. Cài đặt được lưu trong trình duyệt này.', 'Chuyển lên', 'Chuyển xuống', 'Chọn ít nhất một hồ sơ.', 'Không thể mở hồ sơ {name}.'],
   };
 
   // WebUI sets <html lang> to the active locale's speech tag (for example,
@@ -559,21 +548,25 @@
     return Object.hasOwn(COPY, language) ? language : 'en';
   }
 
-  function text(key, name) {
-    const value = COPY[languageKey()][key] ?? COPY.en[key];
-    return name === undefined ? value : value.replace('{name}', () => name);
+  function text(key, name, actual) {
+    const locale = languageKey();
+    const index = EDITOR_KEYS.indexOf(key);
+    const value = index < 0 ? (COPY[locale][key] ?? COPY.en[key]) : EDITOR_COPY[locale][index];
+    const message = name === undefined ? value : value.replace('{name}', () => name);
+    return actual === undefined ? message : `${message} ${text('active', actual)}`;
   }
 
   function init() {
     if (document.getElementById(ID)) return;
     const composer = document.getElementById('composerBox');
     if (!composer || !composer.parentElement) return;
+    const flyout = composer.parentElement.querySelector(':scope > .composer-flyout');
     const nav = document.createElement('nav');
     nav.id = ID;
     nav.hidden = true;
     const list = document.createElement('div');
     list.className = 'hpb-list';
-    const sessions = document.getElementById('sessionList');
+
     const extension = window.hermesExt?.register?.('profile-buttons');
     const storage = extension?.settings?.storageOwned ? extension.storage : null;
     const gear = document.createElement('button');
@@ -587,7 +580,7 @@
     status.setAttribute('role', 'status');
     status.setAttribute('aria-live', 'polite');
     nav.append(list, gear, status);
-    composer.insertAdjacentElement('beforebegin', nav);
+    (flyout || composer).insertAdjacentElement('beforebegin', nav);
 
     let data = null;
     let lastFetch = 0;
@@ -598,6 +591,9 @@
     let editor = null;
     let drag = null;
     let suppressClick = false;
+    let composerLocked = false;
+    let transitionSource = '';
+    const mouse = window.matchMedia('(pointer: fine) and (hover: hover)');
     const recentSessionInTab = new Map();
     const textBindings = new WeakMap();
 
@@ -608,19 +604,19 @@
       if (node.textContent !== next) node.textContent = next;
     }
 
-    function setText(node, key, name) {
+    function setText(node, key, ...args) {
       if (key === undefined) {
         textBindings.delete(node);
         node.textContent = '';
       } else {
-        textBindings.set(node, [key, name]);
+        textBindings.set(node, [key, ...args]);
         renderText(node);
       }
     }
 
     function localizeButton(button) {
       const tip = text('profileTip', button.dataset.profile);
-      button.title = storage ? `${tip}. ${text('dragTip')}` : tip;
+      button.title = storage && mouse.matches ? `${tip}. ${text('dragTip')}` : tip;
     }
 
     function localize() {
@@ -634,6 +630,7 @@
 
     let language = languageKey();
     localize();
+    mouse.addEventListener('change', localize);
     new MutationObserver(() => {
       const next = languageKey();
       if (next !== language) {
@@ -700,13 +697,16 @@
       const current = drag;
       if (!current) return;
       drag = null;
+      clearTimeout(current.hold);
       cancelAnimationFrame(current.frame);
       current.button.classList.remove('hpb-dragging');
       nav.classList.remove('hpb-reordering');
       clearDropMark();
-      try {
-        if (list.hasPointerCapture?.(current.pointerId)) list.releasePointerCapture(current.pointerId);
-      } catch (_) { /* The browser may already have invalidated the pointer. */ }
+      if (current.kind === 'mouse') {
+        try {
+          if (list.hasPointerCapture?.(current.pointerId)) list.releasePointerCapture(current.pointerId);
+        } catch (_) { /* The browser may already have invalidated the pointer. */ }
+      }
       if (!current.started) return;
       if (!commit || !current.inside || busy()) { setText(status, 'dragCanceled'); return; }
       // Reorder only visible slots; retain the position of unchecked profiles.
@@ -738,48 +738,112 @@
       list.querySelector(`[data-profile="${current.button.dataset.profile}"]`)?.focus({preventScroll: true});
     }
 
+    function trackDrag(kind, target, contact, pointerId) {
+      const button = target.closest('.hpb-button');
+      if (!button || !storage || busy() || button.disabled || editor || list.children.length < 2) return;
+      drag = {kind, button, pointerId, startX: contact.clientX, startY: contact.clientY,
+        x: contact.clientX, y: contact.clientY, started: false, inside: false, frame: 0};
+    }
+
+    function beginDrag() {
+      if (!drag.button.isConnected || !list.getClientRects().length || drag.button.disabled || busy() || editor) {
+        finishDrag();
+        return;
+      }
+      if (drag.kind === 'mouse') {
+        try { list.setPointerCapture(drag.pointerId); } catch (_) { finishDrag(); return; }
+      }
+      drag.started = true;
+      suppressClick = true;
+      drag.button.classList.add('hpb-dragging');
+      nav.classList.add('hpb-reordering');
+      setText(status, 'moving', drag.button.dataset.profile);
+    }
+
+    function aimDrag() {
+      updateDropMark();
+      if (!drag.frame) drag.frame = requestAnimationFrame(scrollDrag);
+    }
+
+    function moveContact(contact) {
+      drag.x = contact.clientX;
+      drag.y = contact.clientY;
+      return Math.hypot(drag.x - drag.startX, drag.y - drag.startY);
+    }
+
     list.addEventListener('pointerdown', event => {
-      if (event.button !== 0 || !event.isPrimary) return;
+      if (event.pointerType !== 'mouse' || event.button !== 0 || !event.isPrimary) return;
       finishDrag();
       suppressClick = false;
-      if (event.pointerType !== 'mouse') return;
-      const button = event.target.closest('.hpb-button');
-      if (!button || !storage || busy() || button.disabled || editor || list.children.length < 2) return;
-      drag = {button, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY,
-        x: event.clientX, y: event.clientY, started: false, inside: false, frame: 0};
+      trackDrag('mouse', event.target, event, event.pointerId);
     });
     window.addEventListener('pointermove', event => {
-      if (!drag || event.pointerId !== drag.pointerId) return;
-      if (event.pointerType !== 'mouse' || !(event.buttons & 1) || busy()) { finishDrag(); return; }
-      drag.x = event.clientX;
-      drag.y = event.clientY;
-      if (!drag.started && Math.hypot(drag.x - drag.startX, drag.y - drag.startY) < 6) return;
-      if (!drag.started) {
-        drag.started = true;
-        suppressClick = true;
-        try { list.setPointerCapture(event.pointerId); } catch (_) { finishDrag(); return; }
-        drag.button.classList.add('hpb-dragging');
-        nav.classList.add('hpb-reordering');
-        setText(status, 'moving', drag.button.dataset.profile);
-        drag.frame = requestAnimationFrame(scrollDrag);
-      }
+      if (drag?.kind !== 'mouse' || event.pointerId !== drag.pointerId) return;
+      if (!(event.buttons & 1) || busy()) { finishDrag(); return; }
+      if (moveContact(event) < 6 && !drag.started) return;
+      if (!drag.started) beginDrag();
+      if (!drag?.started) return;
       event.preventDefault();
-      updateDropMark();
+      aimDrag();
     }, {passive: false});
     window.addEventListener('pointerup', event => {
-      if (drag && event.pointerId === drag.pointerId) {
-        if (event.pointerType !== 'mouse') { finishDrag(); return; }
-        if (event.button !== 0) return;
-        drag.x = event.clientX;
-        drag.y = event.clientY;
+      if (event.pointerType !== 'mouse' || event.button !== 0) return;
+      if (drag?.kind === 'mouse' && event.pointerId === drag.pointerId) {
+        moveContact(event);
         updateDropMark();
         finishDrag(true);
       }
       // The compatibility click follows pointerup before the next task.
       setTimeout(() => { suppressClick = false; }, 0);
     });
-    window.addEventListener('pointercancel', event => { if (drag?.pointerId === event.pointerId) finishDrag(); });
-    list.addEventListener('lostpointercapture', event => { if (drag?.pointerId === event.pointerId) finishDrag(); });
+    const cancelMouseDrag = event => {
+      if (drag?.kind === 'mouse' && drag.pointerId === event.pointerId) finishDrag();
+    };
+    window.addEventListener('pointercancel', cancelMouseDrag);
+    list.addEventListener('lostpointercapture', cancelMouseDrag);
+
+    // Let Chrome own a swipe until the user deliberately holds the pill.
+    // touch-action cannot change after a gesture starts; cancel only touchmove
+    // events belonging to a held pill instead of disabling native scrolling.
+    const heldTouch = event => drag?.kind === 'touch' &&
+      Array.from(event.changedTouches).find(touch => touch.identifier === drag.pointerId);
+    document.addEventListener('touchstart', event => {
+      if (event.touches.length > 1 && drag?.kind === 'touch') finishDrag();
+    }, {capture: true, passive: true});
+    list.addEventListener('touchstart', event => {
+      if (event.touches.length !== 1) return;
+      finishDrag();
+      suppressClick = false;
+      const contact = event.changedTouches[0];
+      trackDrag('touch', event.target, contact, contact.identifier);
+      if (drag) drag.hold = setTimeout(beginDrag, 400);
+    }, {passive: true});
+    list.addEventListener('touchmove', event => {
+      const contact = heldTouch(event);
+      if (!contact) return;
+      const distance = moveContact(contact);
+      if (!drag.started) {
+        if (distance >= 8) finishDrag();
+        return;
+      }
+      if (!event.cancelable || busy()) { finishDrag(); return; }
+      event.preventDefault();
+      // Do not nudge the list or relocate a pill during a stationary hold.
+      if (drag.frame || distance >= 8) aimDrag();
+    }, {passive: false});
+    list.addEventListener('touchend', event => {
+      const contact = heldTouch(event);
+      if (!contact) return;
+      if (drag.started) event.preventDefault();
+      moveContact(contact);
+      const moved = !!drag.frame;
+      if (moved) updateDropMark();
+      finishDrag(moved);
+    }, {passive: false});
+    list.addEventListener('touchcancel', event => { if (heldTouch(event)) finishDrag(); });
+    list.addEventListener('contextmenu', event => {
+      if (drag?.kind === 'touch') event.preventDefault();
+    });
     list.addEventListener('click', event => {
       if (suppressClick && event.detail !== 0) { event.preventDefault(); event.stopImmediatePropagation(); }
     }, true);
@@ -806,7 +870,7 @@
       setText(title, 'title');
       const hint = document.createElement('p');
       hint.id = 'hpb-config-description';
-      setText(hint, 'hint');
+      setText(hint, 'editorHint');
       const tools = document.createElement('div');
       tools.className = 'hpb-dialog-tools';
       const choices = document.createElement('div');
@@ -820,6 +884,36 @@
       footer.className = 'hpb-dialog-footer';
       const additions = document.createElement('div');
       additions.className = 'hpb-dialog-add';
+      const createNote = document.createElement('p');
+      const rows = () => [...choices.children];
+      function updateMoveControls() {
+        const ordered = rows();
+        ordered.forEach((row, i) => {
+          row.querySelector('[data-move="up"]').disabled = i === 0;
+          row.querySelector('[data-move="down"]').disabled = i === ordered.length - 1;
+        });
+      }
+      function localizeMove(button) {
+        const label = `${text(button.dataset.move === 'up' ? 'moveUp' : 'moveDown')}: ${button.dataset.name}`;
+        button.title = label;
+        button.setAttribute('aria-label', label);
+      }
+      function moveButton(row, direction, name) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.dataset.move = direction;
+        button.dataset.name = name;
+        button.textContent = direction === 'up' ? '\u2191' : '\u2193';
+        localizeMove(button);
+        button.addEventListener('click', () => {
+          const neighbor = direction === 'up' ? row.previousElementSibling : row.nextElementSibling;
+          if (!neighbor) return;
+          choices.insertBefore(row, direction === 'up' ? neighbor : neighbor.nextElementSibling);
+          updateMoveControls();
+          (button.disabled ? row.querySelector('button:not(:disabled)') : button)?.focus();
+        });
+        return button;
+      }
       function action(label, name, parent, handler) {
         const button = document.createElement('button');
         button.type = 'button';
@@ -846,17 +940,28 @@
       create.disabled = typeof openProfileCreate !== 'function';
       const localizeCreateTitle = () => {
         create.title = text(create.disabled ? 'newProfileUnavailable' : 'newProfileHint');
+        setText(createNote, create.disabled ? 'newProfileUnavailable' : 'newProfileHint');
       };
       localizeCreateTitle();
+      additions.append(createNote);
       action('cancel', 'cancel', footer, () => dialog.close());
       const save = action('save', 'save', footer, () => {
         const names = [...choices.querySelectorAll('input[data-profile]:checked')].map(box => box.dataset.profile);
-        const ok = storage.set('selectedProfiles', names);
-        const persisted = storage.get('selectedProfiles', null);
-        if (!ok || JSON.stringify(persisted) !== JSON.stringify(names)) {
-          setText(error, 'selectionError');
-          error.hidden = false;
-          return;
+        const fail = key => { setText(error, key); error.hidden = false; };
+        if (!names.length) return fail('emptySelection');
+        const oldOrder = storage.get('profileOrder', null);
+        const shown = rows().map(row => row.querySelector('input').dataset.profile);
+        const order = [...new Set([...shown, ...(Array.isArray(oldOrder) ? oldOrder : [])])];
+        const changed = JSON.stringify(oldOrder) !== JSON.stringify(order);
+        const persist = (key, value) => storage.set(key, value) &&
+          JSON.stringify(storage.get(key, null)) === JSON.stringify(value);
+        if (changed && !persist('profileOrder', order)) return fail('orderError');
+        if (!persist('selectedProfiles', names)) {
+          if (changed) {
+            if (oldOrder === null) storage.remove('profileOrder');
+            else storage.set('profileOrder', oldOrder);
+          }
+          return fail('selectionError');
         }
         lastActive = '';
         sync();
@@ -869,6 +974,7 @@
       const closed = new Promise(resolve => { finish = resolve; });
       editor = {dialog, closed, localize() {
         [title, hint, choices, error, ...dialog.querySelectorAll('button[data-action]')].forEach(renderText);
+        dialog.querySelectorAll('button[data-move]').forEach(localizeMove);
         localizeCreateTitle();
       }};
       gear.setAttribute('aria-expanded', 'true');
@@ -895,7 +1001,9 @@
         const selected = selection();
         textBindings.delete(choices);
         choices.replaceChildren();
-        for (const profile of availableProfiles()) {
+        for (const profile of orderedProfiles(availableProfiles())) {
+          const row = document.createElement('div');
+          row.className = 'hpb-choice-row';
           const label = document.createElement('label');
           label.className = 'hpb-choice';
           const box = document.createElement('input');
@@ -905,8 +1013,10 @@
           const name = document.createElement('span');
           name.textContent = profile.name;
           label.append(box, name);
-          choices.appendChild(label);
+          row.append(label, moveButton(row, 'up', profile.name), moveButton(row, 'down', profile.name));
+          choices.appendChild(row);
         }
+        updateMoveControls();
         all.disabled = none.disabled = save.disabled = false;
         choices.querySelector('input')?.focus({preventScroll: true});
       });
@@ -939,39 +1049,24 @@
     const sessionProfile = session => session.profile || 'default';
     const currentSession = () => typeof S !== 'undefined' ? S.session : null;
     const loadGeneration = () => typeof _loadSessionGeneration === 'number' ? _loadSessionGeneration : null;
-    const sidebarRowSelector = '.session-item[data-sid], .session-child-session[data-sid]';
-    const renderedRowOwners = new WeakMap();
+    const switchGeneration = () => typeof _profileSwitchGeneration === 'number' ? _profileSwitchGeneration : null;
+    const nextGeneration = gen => gen === null ? null : gen + 1;
+    const loadingSession = () => typeof _loadingSessionId !== 'undefined' && !!_loadingSessionId;
+    const creatingSession = () => typeof _newSessionInFlight !== 'undefined' && !!_newSessionInFlight;
+    const ownsSession = (session, name) => !!session && (sessionProfile(session) === name ||
+      (sessionProfile(session) === 'default' && (data?.profiles || []).some(p => p?.name === name && p.is_default === true)));
 
-    function syncSidebarScope() {
-      if (!sessions || typeof _showAllProfiles !== 'boolean' ||
-          typeof _profileMatchesActiveProfile !== 'function') return;
-      if (_showAllProfiles) {
-        sessions.querySelectorAll('.hpb-foreign-profile-row').forEach(row => row.classList.remove('hpb-foreign-profile-row'));
-        return;
-      }
+    // Prevent sending the source draft under destination credentials, even if
+    // rollback itself fails. Never release an inert state we didn't set.
+    function syncComposerSafety() {
+      const session = currentSession();
       const active = activeProfile();
-      if (!validName(active)) return;
-      const rows = sessions.querySelectorAll(sidebarRowSelector);
-      if (!rows.length) return;
-      // A scoped server list can still acquire locally injected rows while a
-      // turn starts, or while the previous chat is mounted during a switch.
-      // Never prune host caches: the source turn and its state belong to WebUI.
-      const owners = new Map();
-      if (typeof _allSessions !== 'undefined' && Array.isArray(_allSessions)) {
-        for (const row of _allSessions) {
-          if (row?.session_id && validName(row.profile)) owners.set(row.session_id, row.profile);
-        }
-      }
-      const shown = currentSession();
-      if (shown?.session_id && validName(shown.profile) && !owners.has(shown.session_id)) {
-        owners.set(shown.session_id, shown.profile);
-      }
-      for (const row of rows) {
-        const sid = row.dataset.sid;
-        const previous = renderedRowOwners.get(row);
-        const owner = owners.get(sid) || (previous?.sid === sid ? previous.owner : '');
-        if (owner) renderedRowOwners.set(row, {sid, owner});
-        row.classList.toggle('hpb-foreign-profile-row', Boolean(owner && !_profileMatchesActiveProfile(owner, active)));
+      const mismatch = session?.session_id && session.session_id === transitionSource &&
+        validName(active) && !ownsSession(session, active);
+      if (mismatch && (pending || composerLocked) && !composer.inert) {
+        composer.inert = composerLocked = true;
+      } else if (!mismatch && composerLocked) {
+        composer.inert = composerLocked = false;
       }
     }
 
@@ -987,8 +1082,7 @@
       const name = activeProfile();
       if (!validName(name) || session !== currentSession() ||
           !usableSession(session, typeof S !== 'undefined' && S.messages?.length > 0)) return;
-      if (sessionProfile(session) !== name &&
-          !(sessionProfile(session) === 'default' && S.activeProfileIsDefault)) return;
+      if (!ownsSession(session, name)) return;
       const sid = session.session_id;
       const key = sessionStorageKey(name);
       if (storage?.get(key, null) === sid) recentSessionInTab.delete(name);
@@ -1003,6 +1097,7 @@
       if (event.loaded && (!opts.force || opts.skipProfileResolve) && !opts.externalRefreshReason) {
         rememberCurrentSession(session);
       }
+      if (event.loaded) syncComposerSafety();
     });
 
     function chooseExistingSession(sessions, name, saved) {
@@ -1049,121 +1144,145 @@
       finally { _profileSwitchOpeningExistingSession = previous; }
     }
 
-    function saveDepartingDraft(sid) {
-      if (!sid || typeof _saveComposerDraftNow !== 'function' ||
-          currentSession()?.read_only || currentSession()?.is_read_only) return;
-      const text = document.getElementById('msg')?.value || '';
+    async function saveDepartingDraft(session, from) {
+      const sid = session?.session_id;
+      if (!sid || !ownsSession(session, from) || typeof _saveComposerDraftNow !== 'function' ||
+          session.read_only || session.is_read_only) return;
+      const draftText = document.getElementById('msg')?.value || '';
+      const files = [...(S.pendingFiles || [])];
       const binding = typeof _peekRestoredGoalContinuationDraft === 'function'
         ? _peekRestoredGoalContinuationDraft() : null;
-      const continuation = binding?.id && String(binding.text || '').trim() === text.trim()
+      const continuation = binding?.id && String(binding.text || '').trim() === draftText.trim()
         ? binding.id : '';
-      return _saveComposerDraftNow(sid, text, S.pendingFiles, continuation);
+      try { await _saveComposerDraftNow(sid, draftText, files, continuation); }
+      catch (error) {
+        if (currentSession() === session && activeProfile() === from &&
+            typeof _handleComposerDraftPostFailure === 'function') {
+          _handleComposerDraftPostFailure(error, sid, draftText, files);
+        }
+      }
     }
 
     async function choose(name) {
       if (busy() || name === activeProfile() || typeof switchToProfile !== 'function' ||
-          (typeof _loadingSessionId !== 'undefined' && _loadingSessionId) ||
-          (typeof _newSessionInFlight !== 'undefined' && _newSessionInFlight)) return;
+          loadingSession() || creatingSession()) return;
       const from = activeProfile();
-      const sourceSid = currentSession()?.session_id;
-      const loadGen = loadGeneration();
-      const switchGen = typeof _profileSwitchGeneration === 'number' ? _profileSwitchGeneration : null;
-      const replaced = (gen) => currentSession()?.session_id !== sourceSid || loadGeneration() !== loadGen ||
-        (gen !== null && _profileSwitchGeneration !== gen) ||
-        (typeof _newSessionInFlight !== 'undefined' && _newSessionInFlight);
-      const overtaken = () => nativeBusy() || activeProfile() !== from || replaced(switchGen);
+      const source = currentSession();
+      const sourceSid = source?.session_id;
+      let expectedLoad = loadGeneration();
+      let expectedSwitch = switchGeneration();
+      const replaced = () => loadGeneration() !== expectedLoad || switchGeneration() !== expectedSwitch ||
+        creatingSession() || loadingSession() || nativeBusy();
+      const atSource = () => currentSession()?.session_id === sourceSid;
+      const abandoned = () => setText(status);
+      const openTarget = async target => {
+        try {
+          const opening = loadSession(target.session_id, {skipProfileResolve: true, skipLineageResolve: true});
+          // Only adopt our own synchronous generation bump, not a later load.
+          if (loadGeneration() === nextGeneration(expectedLoad)) expectedLoad = nextGeneration(expectedLoad);
+          await opening;
+        } catch (_) { /* Some WebUI versions return instead of throwing on HTTP errors. */ }
+        if (replaced() || activeProfile() !== name || (!atSource() && currentSession()?.session_id !== target.session_id)) return null;
+        return currentSession()?.session_id === target.session_id && ownsSession(currentSession(), name);
+      };
       pending = name;
+      transitionSource = sourceSid || '';
       setText(status, 'switching', name);
       sync();
       try {
         if (typeof closeProfileDropdown === 'function') closeProfileDropdown();
         const saved = recentSessionInTab.get(name) ?? storage?.get(sessionStorageKey(name), null);
         const hasSaved = validSessionId(saved);
+        let rows;
         let target = null;
         if (!hasSaved) {
           const payload = await api('/api/sessions?all_profiles=1&sidebar_source=webui&exclude_hidden=1', sessionListOptions);
-          if (overtaken()) {
-            setText(status);
-            return;
-          }
+          if (replaced() || !atSource() || activeProfile() !== from) return abandoned();
           if (payload?.all_profiles !== true || !Array.isArray(payload.sessions)) {
             throw new Error(text('chatsError'));
           }
-          target = chooseExistingSession(payload.sessions, name, null);
+          rows = payload.sessions;
+          target = chooseExistingSession(rows, name, null);
         }
-        rememberCurrentSession(currentSession());
-        if (target || hasSaved) {
-          if (typeof loadSession !== 'function') throw new Error(text('openChatUnavailable'));
-          // The loader's own draft write would run under the destination profile.
-          // Flush before switching, while WebUI still authorizes the source SID.
-          await saveDepartingDraft(sourceSid);
-          if (overtaken()) {
-            setText(status);
-            return;
-          }
-          const before = sidebarRows();
-          const nextGen = switchGen === null ? null : switchGen + 1;
-          const ok = await switchForExistingChat(name);
-          if (replaced(nextGen)) {
-            setText(status);
-            return;
-          }
-          if (ok !== true || activeProfile() !== name) throw new Error(text('switchError'));
+        rememberCurrentSession(source);
+        if (typeof loadSession !== 'function') throw new Error(text('openChatUnavailable'));
+        await saveDepartingDraft(source, from);
+        if (replaced() || !atSource() || activeProfile() !== from) return abandoned();
+        const before = sidebarRows();
+        const switching = switchForExistingChat(name);
+        expectedSwitch = nextGeneration(expectedSwitch);
+        const ok = await switching;
+        if (replaced() || !atSource()) return abandoned();
+        if (ok !== true || activeProfile() !== name) throw new Error(text('switchError'));
+        syncComposerSafety();
 
-          if (hasSaved) {
-            let rows;
-            try {
-              rows = await sessionsAfterSwitch(name, before);
-            } catch (error) {
-              // A failed read is not an empty profile. Restore the departing
-              // profile if its chat is still mounted and no newer intent won.
-              if (!replaced(nextGen) && !nativeBusy() && activeProfile() === name) {
-                await switchForExistingChat(from);
-              }
-              throw error;
-            }
-            if (replaced(nextGen) || nativeBusy() || activeProfile() !== name) {
-              setText(status);
-              return;
-            }
-            target = chooseExistingSession(rows, name, saved);
+        const forgetSaved = () => {
+          recentSessionInTab.delete(name);
+          const key = sessionStorageKey(name);
+          if (storage?.get(key, null) === saved) storage.remove(key);
+        };
+        if (hasSaved) {
+          rows = await sessionsAfterSwitch(name, before);
+          if (replaced() || !atSource() || activeProfile() !== name) return abandoned();
+          target = chooseExistingSession(rows, name, saved);
+          if (target?.session_id !== saved) forgetSaved();
+        }
+        if (target) {
+          let opened = await openTarget(target);
+          if (opened === null) return abandoned();
+          if (!opened && target.session_id === saved) {
+            forgetSaved();
+            target = chooseExistingSession(rows.filter(row => row?.session_id !== saved), name, null);
+            if (target) opened = await openTarget(target);
           }
-
-          if (target) {
-            await loadSession(target.session_id, {skipProfileResolve: true});
-            if (activeProfile() !== name || currentSession()?.session_id === sourceSid || !currentSession()) {
-              throw new Error(text('openChatError'));
-            }
+          if (opened === null) return abandoned();
+          if (opened) {
             rememberCurrentSession(currentSession());
-          } else if (sourceSid) {
-            // Only a confirmed successful scoped list may take the same
-            // new-chat fallback that a normal WebUI profile switch would use.
-            if (typeof newSession !== 'function') throw new Error(text('newChatUnavailable'));
-            const workspaceVisible = typeof _workspacePanelMode !== 'undefined' && _workspacePanelMode !== 'closed';
-            await newSession(false, {awaitWorkspaceLoad: workspaceVisible, worktree: false});
-            if (activeProfile() !== name || currentSession()?.session_id === sourceSid || !currentSession()) {
-              throw new Error(text('openProfileError'));
-            }
+          } else if (target) {
+            throw new Error(text('openChatError'));
           }
-        } else {
-          await switchToProfile(name);
-          if (activeProfile() !== name) {
-            setText(status, 'switchError');
-            return;
+        }
+        if (!target && !ownsSession(currentSession(), name)) {
+          // Only a successful list may establish that no usable chat exists.
+          if (typeof newSession !== 'function') throw new Error(text('newChatUnavailable'));
+          const workspaceVisible = typeof _workspacePanelMode !== 'undefined' && _workspacePanelMode !== 'closed';
+          await newSession(false, {awaitWorkspaceLoad: workspaceVisible, worktree: false});
+          if (!atSource() && ownsSession(currentSession(), name) && loadGeneration() === nextGeneration(expectedLoad)) {
+            expectedLoad = nextGeneration(expectedLoad);
           }
+          if (replaced() || activeProfile() !== name) return abandoned();
+          if (!ownsSession(currentSession(), name)) throw new Error(text('openProfileError'));
         }
         setText(status, 'active', activeProfile());
       } catch (_) {
-        setText(status, 'retry');
-        if (typeof showToast === 'function') showToast(status.textContent);
+        if (replaced() || !atSource()) return abandoned();
+        if (activeProfile() === name) {
+          // Failed load/create can leave the old session mounted with its
+          // transcript cleared. Restore both the profile and that exact chat.
+          try {
+            const reverting = switchForExistingChat(from);
+            expectedSwitch = nextGeneration(expectedSwitch);
+            const restored = await reverting;
+            if (replaced() || !atSource()) return abandoned();
+            if (restored === true && activeProfile() === from && sourceSid) {
+              const reload = loadSession(sourceSid, {force: true, skipProfileResolve: true, skipLineageResolve: true});
+              expectedLoad = nextGeneration(expectedLoad);
+              await reload;
+            }
+          } catch (_) { /* Report the actual profile, never a claimed rollback. */ }
+          if (replaced() || !atSource()) return abandoned();
+        }
+        setText(status, 'switchFailedFor', name, activeProfile() || from);
+        if (typeof showToast === 'function') showToast(status.textContent, 0, 'error');
       } finally {
+        syncComposerSafety();
         pending = '';
         sync();
       }
     }
 
     function sync() {
-      syncSidebarScope();
+      syncComposerSafety();
       if (!data || !Array.isArray(data.profiles)) return;
       const active = activeProfile();
       const selected = selection();
@@ -1179,7 +1298,10 @@
           button.type = 'button';
           button.className = 'hpb-button';
           button.dataset.profile = p.name;
-          button.textContent = p.name;
+          const name = document.createElement('span');
+          name.className = 'hpb-button-name';
+          name.textContent = p.name;
+          button.appendChild(name);
           localizeButton(button);
           button.addEventListener('click', () => choose(p.name));
           list.appendChild(button);
@@ -1206,6 +1328,28 @@
       }
     }
 
+    function pruneProfileStorage(profiles) {
+      const names = new Set(profiles.map(profile => profile.name));
+      for (const name of recentSessionInTab.keys()) {
+        if (!names.has(name)) recentSessionInTab.delete(name);
+      }
+      if (!storage) return;
+      const prefix = sessionStorageKey('');
+      const values = storage.getAll?.() || {};
+      for (const key of Object.keys(values)) {
+        if (key.startsWith(prefix) && !names.has(key.slice(prefix.length))) storage.remove(key);
+      }
+      for (const key of ['profileOrder', 'selectedProfiles']) {
+        const previous = values[key];
+        if (!Array.isArray(previous)) continue;
+        const kept = previous.filter(name => names.has(name));
+        if (kept.length !== previous.length) {
+          if (key === 'selectedProfiles' && !kept.length) storage.remove(key);
+          else storage.set(key, kept);
+        }
+      }
+    }
+
     async function refresh(force = false) {
       if (loading || (!force && Date.now() - lastFetch < 60000)) return loading;
       loading = (async () => {
@@ -1216,6 +1360,9 @@
           if (!result || !Array.isArray(result.profiles)) return;
           data = result;
           lastFetch = Date.now();
+          if (result.profiles.length && result.profiles.every(profile => validName(profile?.name))) {
+            pruneProfileStorage(result.profiles);
+          }
           sync();
         } catch (_) {
           // Do not invent profile names or fall back to unauthenticated requests.
@@ -1225,7 +1372,7 @@
       return loading;
     }
 
-    // Observe profile controls and the list root, never streaming message subtrees.
+    // Observe profile controls, never conversation list or message subtrees.
     const observer = new MutationObserver(sync);
     for (const id of ['profileChipLabel', 'titlebarProfileLabel']) {
       const element = document.getElementById(id);
@@ -1235,16 +1382,7 @@
       const element = document.getElementById(id);
       if (element) observer.observe(element, {attributes: true, attributeFilter: ['class', 'disabled']});
     }
-    if (sessions) {
-      observer.observe(sessions, {childList: true});
-      // Scrolling a virtualized sidebar can mount new rows below the root.
-      new MutationObserver(records => {
-        if (records.some(record => record.target !== sessions && [...record.addedNodes].some(node =>
-          node.nodeType === 1 && (node.matches(sidebarRowSelector) || node.querySelector(sidebarRowSelector))))) {
-          syncSidebarScope();
-        }
-      }).observe(sessions, {childList: true, subtree: true});
-    }
+
 
     function align() {
       const width = composer.getBoundingClientRect().width;
@@ -1255,12 +1393,12 @@
     if (typeof ResizeObserver === 'function') new ResizeObserver(align).observe(composer);
     else window.addEventListener('resize', align);
     align();
-    document.getElementById('msg')?.addEventListener('focus', () => refresh(true));
+    document.getElementById('msg')?.addEventListener('focus', () => refresh());
     const chat = document.getElementById('mainChat');
     if (chat) new MutationObserver(() => {
-      if (chat.getClientRects().length) { align(); refresh(true); }
+      if (chat.getClientRects().length) { align(); refresh(); }
     }).observe(chat, {attributes: true, attributeFilter: ['class', 'style', 'hidden']});
-    window.addEventListener('focus', () => refresh(true));
+    window.addEventListener('focus', () => refresh());
     window.addEventListener('storage', sync);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
     nav.addEventListener('pointerenter', () => refresh());

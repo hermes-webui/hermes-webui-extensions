@@ -1,10 +1,10 @@
 # Profile Buttons
 
-Profile Buttons adds a configurable row above the chat input for people who work across multiple Hermes profiles. Click a profile to reopen its last chat, or its most recent non-empty WebUI chat if there is no saved one. Use the gear to choose which buttons appear, and drag them to reorder. Supports all Hermes WebUI languages and follows the selected language without a reload.
+Profile Buttons adds a configurable row above the chat input. Select a profile to reopen its last chat, or its most recent eligible WebUI chat if the saved one is unavailable. Use the gear to choose which buttons appear and move them up or down. Drag with a mouse, or press and hold a pill on a touch screen before dragging. Supports all Hermes WebUI languages and follows the selected language without a reload.
 
 ![Profile buttons above the chat input](screenshots/desktop.png)
 
-[Profile button settings](screenshots/settings.png)
+![Profile button settings with move-up and move-down controls](screenshots/settings.png)
 
 ## Install and remove
 
@@ -12,12 +12,12 @@ In Hermes WebUI, open **Settings → Extensions → Profile Buttons**, install, 
 
 ## Permissions and data
 
-The extension runs with the permissions of the signed-in WebUI session. It reads the profile and session lists and uses WebUI’s own navigation to save drafts, switch profiles, and open an existing chat. If no eligible chat exists, WebUI handles the new-chat fallback. The gear menu can open WebUI’s native profile creation form; it does not create a profile on its own. In single-profile sidebar view, the extension hides rows that WebUI identifies as belonging to a different profile. It does not change the session owner or affect the All profiles view.
+The extension reads profile and session lists and uses WebUI’s existing controls to save drafts, switch profiles, and open or create chats. It rolls back a failed switch if the original chat is still mounted and no newer navigation has taken over. The gear menu can open WebUI’s native profile creation form; it does not create a profile on its own. WebUI retains control of the conversations list in every mode.
 
 Profile choices, ordering, and last chat IDs use extension-owned browser storage. There are no external requests, background services, sidecars, native hosts, or arbitrary filesystem access.
 
 ## Compatibility
 
-Tested with Hermes WebUI `v0.52.732` in Chromium, including desktop and mobile viewports. This extension needs the manifest loader, extension-owned storage and Configure API, and the native profile/session navigation and composer/sidebar surfaces. It relies on internal WebUI helpers that may change between releases; the profile creation shortcut requires `openProfileCreate`. The row stays hidden in WebUI’s enforced single-profile mode.
+Tested with Hermes WebUI `v0.52.732` and `df51ba7e8` in Chromium. This extension needs the manifest loader, extension-owned storage and Configure API, and native profile/session navigation. It relies on internal WebUI helpers that may change between releases; the profile creation shortcut requires `openProfileCreate`. The row stays hidden in enforced single-profile mode and temporarily yields to open composer flyouts.
 
 [Source and standalone releases](https://github.com/atosivanovai-creator/hermes-profile-buttons)
