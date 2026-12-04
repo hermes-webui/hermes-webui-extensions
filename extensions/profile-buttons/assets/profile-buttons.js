@@ -517,23 +517,23 @@
     },
   };
 
-  const EDITOR_KEYS = ['editorHint', 'moveUp', 'moveDown', 'emptySelection', 'switchFailedFor'];
+  const EDITOR_KEYS = ['editorHint', 'moveUp', 'moveDown', 'emptySelection', 'switchFailedFor', 'recoveryNeeded', 'singleProfileSettings'];
   const EDITOR_COPY = {
-    en: ['Choose which profiles to show and use the arrows to reorder them. Settings stay in this browser.', 'Move up', 'Move down', 'Select at least one profile.', 'Could not open profile {name}.'],
-    it: ['Scegli i profili da mostrare e usa le frecce per riordinarli. Le impostazioni restano in questo browser.', 'Sposta su', 'Sposta giù', 'Seleziona almeno un profilo.', 'Impossibile aprire il profilo {name}.'],
-    ja: ['表示するプロフィールを選び、矢印で並べ替えます。設定はこのブラウザーに保存されます。', '上へ移動', '下へ移動', 'プロフィールを1つ以上選んでください。', 'プロフィール「{name}」を開けませんでした。'],
-    ru: ['Выберите профили для показа и меняйте их порядок стрелками. Настройки сохраняются в этом браузере.', 'Переместить выше', 'Переместить ниже', 'Выберите хотя бы один профиль.', 'Не удалось открыть профиль {name}.'],
-    es: ['Elige qué perfiles mostrar y usa las flechas para reordenarlos. Los ajustes se guardan en este navegador.', 'Subir', 'Bajar', 'Selecciona al menos un perfil.', 'No se pudo abrir el perfil {name}.'],
-    de: ['Wähle die sichtbaren Profile aus und sortiere sie mit den Pfeilen. Die Einstellungen bleiben in diesem Browser.', 'Nach oben', 'Nach unten', 'Wähle mindestens ein Profil aus.', 'Profil {name} konnte nicht geöffnet werden.'],
-    zh: ['选择要显示的个人配置，并使用箭头调整顺序。设置仅保存在此浏览器中。', '上移', '下移', '请至少选择一个个人配置。', '无法打开个人配置 {name}。'],
-    'zh-Hant': ['選擇要顯示的設定檔，並使用箭頭調整順序。設定只儲存在此瀏覽器。', '上移', '下移', '請至少選擇一個設定檔。', '無法開啟設定檔 {name}。'],
-    pt: ['Escolha quais perfis mostrar e use as setas para mudar a ordem. As configurações ficam neste navegador.', 'Mover para cima', 'Mover para baixo', 'Selecione pelo menos um perfil.', 'Não foi possível abrir o perfil {name}.'],
-    ko: ['표시할 프로필을 선택하고 화살표로 순서를 바꾸세요. 설정은 이 브라우저에 저장됩니다.', '위로 이동', '아래로 이동', '프로필을 하나 이상 선택하세요.', '프로필 {name}을(를) 열 수 없습니다.'],
-    fr: ['Choisissez les profils à afficher et utilisez les flèches pour les réordonner. Les réglages restent dans ce navigateur.', 'Monter', 'Descendre', 'Sélectionnez au moins un profil.', 'Impossible d’ouvrir le profil {name}.'],
-    cs: ['Vyberte profily k zobrazení a seřaďte je pomocí šipek. Nastavení zůstane v tomto prohlížeči.', 'Posunout nahoru', 'Posunout dolů', 'Vyberte alespoň jeden profil.', 'Profil {name} se nepodařilo otevřít.'],
-    tr: ['Gösterilecek profilleri seçin ve sıralarını oklarla değiştirin. Ayarlar bu tarayıcıda saklanır.', 'Yukarı taşı', 'Aşağı taşı', 'En az bir profil seçin.', '{name} profili açılamadı.'],
-    pl: ['Wybierz profile do wyświetlenia i zmień ich kolejność strzałkami. Ustawienia pozostają w tej przeglądarce.', 'Przenieś w górę', 'Przenieś w dół', 'Wybierz co najmniej jeden profil.', 'Nie udało się otworzyć profilu {name}.'],
-    vi: ['Chọn hồ sơ muốn hiển thị và dùng các mũi tên để đổi thứ tự. Cài đặt được lưu trong trình duyệt này.', 'Chuyển lên', 'Chuyển xuống', 'Chọn ít nhất một hồ sơ.', 'Không thể mở hồ sơ {name}.'],
+    en: ['Choose which profiles to show and use the arrows to reorder them. Settings stay in this browser.', 'Move up', 'Move down', 'Select at least one profile.', 'Could not open profile {name}.', "The chat for profile {name} could not be opened. Choose a conversation or start a new chat.", "Profile Buttons settings cannot be edited in single-profile mode."],
+    it: ['Scegli i profili da mostrare e usa le frecce per riordinarli. Le impostazioni restano in questo browser.', 'Sposta su', 'Sposta giù', 'Seleziona almeno un profilo.', 'Impossibile aprire il profilo {name}.', "Impossibile aprire la chat del profilo {name}. Scegli una conversazione o avvia una nuova chat.", "Le impostazioni di Profile Buttons non sono modificabili in modalità profilo singolo."],
+    ja: ['表示するプロフィールを選び、矢印で並べ替えます。設定はこのブラウザーに保存されます。', '上へ移動', '下へ移動', 'プロフィールを1つ以上選んでください。', 'プロフィール「{name}」を開けませんでした。', "プロフィール {name} のチャットを開けませんでした。会話を選ぶか、新しいチャットを開始してください。", "単一プロフィールモードでは Profile Buttons の設定を変更できません。"],
+    ru: ['Выберите профили для показа и меняйте их порядок стрелками. Настройки сохраняются в этом браузере.', 'Переместить выше', 'Переместить ниже', 'Выберите хотя бы один профиль.', 'Не удалось открыть профиль {name}.', "Не удалось открыть чат профиля {name}. Выберите разговор или начните новый чат.", "В режиме одного профиля настройки Profile Buttons нельзя изменить."],
+    es: ['Elige qué perfiles mostrar y usa las flechas para reordenarlos. Los ajustes se guardan en este navegador.', 'Subir', 'Bajar', 'Selecciona al menos un perfil.', 'No se pudo abrir el perfil {name}.', "No se pudo abrir el chat del perfil {name}. Elige una conversación o inicia un chat nuevo.", "Los ajustes de Profile Buttons no se pueden editar en el modo de perfil único."],
+    de: ['Wähle die sichtbaren Profile aus und sortiere sie mit den Pfeilen. Die Einstellungen bleiben in diesem Browser.', 'Nach oben', 'Nach unten', 'Wähle mindestens ein Profil aus.', 'Profil {name} konnte nicht geöffnet werden.', "Der Chat für Profil {name} konnte nicht geöffnet werden. Wähle eine Unterhaltung oder starte einen neuen Chat.", "Die Einstellungen von Profile Buttons lassen sich im Einzelprofilmodus nicht ändern."],
+    zh: ['选择要显示的个人配置，并使用箭头调整顺序。设置仅保存在此浏览器中。', '上移', '下移', '请至少选择一个个人配置。', '无法打开个人配置 {name}。', "无法打开个人配置 {name} 的聊天。请选择一个会话或开始新聊天。", "单配置模式下无法编辑 Profile Buttons 的设置。"],
+    'zh-Hant': ['選擇要顯示的設定檔，並使用箭頭調整順序。設定只儲存在此瀏覽器。', '上移', '下移', '請至少選擇一個設定檔。', '無法開啟設定檔 {name}。', "無法開啟設定檔 {name} 的聊天。請選擇一段對話或開始新聊天。", "單一設定檔模式下無法編輯 Profile Buttons 的設定。"],
+    pt: ['Escolha quais perfis mostrar e use as setas para mudar a ordem. As configurações ficam neste navegador.', 'Mover para cima', 'Mover para baixo', 'Selecione pelo menos um perfil.', 'Não foi possível abrir o perfil {name}.', "Não foi possível abrir o chat do perfil {name}. Escolha uma conversa ou inicie um novo chat.", "As configurações do Profile Buttons não podem ser alteradas no modo de perfil único."],
+    ko: ['표시할 프로필을 선택하고 화살표로 순서를 바꾸세요. 설정은 이 브라우저에 저장됩니다.', '위로 이동', '아래로 이동', '프로필을 하나 이상 선택하세요.', '프로필 {name}을(를) 열 수 없습니다.', "{name} 프로필의 채팅을 열 수 없습니다. 대화를 선택하거나 새 채팅을 시작하세요.", "단일 프로필 모드에서는 Profile Buttons 설정을 변경할 수 없습니다."],
+    fr: ['Choisissez les profils à afficher et utilisez les flèches pour les réordonner. Les réglages restent dans ce navigateur.', 'Monter', 'Descendre', 'Sélectionnez au moins un profil.', 'Impossible d’ouvrir le profil {name}.', "Impossible d’ouvrir la discussion du profil {name}. Choisissez une conversation ou démarrez une nouvelle discussion.", "Les réglages de Profile Buttons ne peuvent pas être modifiés en mode profil unique."],
+    cs: ['Vyberte profily k zobrazení a seřaďte je pomocí šipek. Nastavení zůstane v tomto prohlížeči.', 'Posunout nahoru', 'Posunout dolů', 'Vyberte alespoň jeden profil.', 'Profil {name} se nepodařilo otevřít.', "Chat profilu {name} se nepodařilo otevřít. Vyberte konverzaci nebo začněte nový chat.", "V režimu jednoho profilu nelze měnit nastavení Profile Buttons."],
+    tr: ['Gösterilecek profilleri seçin ve sıralarını oklarla değiştirin. Ayarlar bu tarayıcıda saklanır.', 'Yukarı taşı', 'Aşağı taşı', 'En az bir profil seçin.', '{name} profili açılamadı.', "{name} profilinin sohbeti açılamadı. Bir konuşma seçin veya yeni bir sohbet başlatın.", "Tek profil modunda Profile Buttons ayarları düzenlenemez."],
+    pl: ['Wybierz profile do wyświetlenia i zmień ich kolejność strzałkami. Ustawienia pozostają w tej przeglądarce.', 'Przenieś w górę', 'Przenieś w dół', 'Wybierz co najmniej jeden profil.', 'Nie udało się otworzyć profilu {name}.', "Nie udało się otworzyć czatu profilu {name}. Wybierz rozmowę lub rozpocznij nowy czat.", "Ustawień Profile Buttons nie można zmieniać w trybie jednego profilu."],
+    vi: ['Chọn hồ sơ muốn hiển thị và dùng các mũi tên để đổi thứ tự. Cài đặt được lưu trong trình duyệt này.', 'Chuyển lên', 'Chuyển xuống', 'Chọn ít nhất một hồ sơ.', 'Không thể mở hồ sơ {name}.', "Không thể mở cuộc trò chuyện của hồ sơ {name}. Chọn một cuộc trò chuyện hoặc bắt đầu cuộc trò chuyện mới.", "Không thể chỉnh sửa cài đặt Profile Buttons trong chế độ một hồ sơ."],
   };
 
   // WebUI sets <html lang> to the active locale's speech tag (for example,
@@ -561,9 +561,10 @@
     const composer = document.getElementById('composerBox');
     if (!composer || !composer.parentElement) return;
     const flyout = composer.parentElement.querySelector(':scope > .composer-flyout');
-    const nav = document.createElement('nav');
+    const nav = document.createElement('div');
     nav.id = ID;
     nav.hidden = true;
+    nav.setAttribute('role', 'toolbar');
     const list = document.createElement('div');
     list.className = 'hpb-list';
 
@@ -572,7 +573,19 @@
     const gear = document.createElement('button');
     gear.type = 'button';
     gear.className = 'hpb-configure';
-    gear.textContent = '\u2699\uFE0E';
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const icon = document.createElementNS(svgNS, 'svg');
+    icon.setAttribute('viewBox', '0 0 24 24');
+    icon.setAttribute('aria-hidden', 'true');
+    icon.setAttribute('focusable', 'false');
+    const teeth = document.createElementNS(svgNS, 'polygon');
+    teeth.setAttribute('points', '10 2 14 2 15 5 17 6 20 5 22 9 20 11 20 13 22 15 20 19 17 18 15 19 14 22 10 22 9 19 7 18 4 19 2 15 4 13 4 11 2 9 4 5 7 6 9 5');
+    const hub = document.createElementNS(svgNS, 'circle');
+    hub.setAttribute('cx', '12');
+    hub.setAttribute('cy', '12');
+    hub.setAttribute('r', '3');
+    icon.append(teeth, hub);
+    gear.append(icon);
     gear.setAttribute('aria-haspopup', 'dialog');
     gear.disabled = !storage;
     const status = document.createElement('span');
@@ -581,6 +594,11 @@
     status.setAttribute('aria-live', 'polite');
     nav.append(list, gear, status);
     (flyout || composer).insertAdjacentElement('beforebegin', nav);
+    const recovery = document.createElement('p');
+    recovery.id = 'hpb-recovery';
+    recovery.hidden = true;
+    recovery.setAttribute('role', 'status');
+    composer.insertAdjacentElement('afterend', recovery);
 
     let data = null;
     let lastFetch = 0;
@@ -588,11 +606,14 @@
     let pending = '';
     let renderedKey = '';
     let lastActive = '';
+    let toolbarFocus = null;
     let editor = null;
     let drag = null;
-    let suppressClick = false;
+    let dragClick = null;
     let composerLocked = false;
     let transitionSource = '';
+    let failedChat = null;
+    let ownedLoad = null;
     const mouse = window.matchMedia('(pointer: fine) and (hover: hover)');
     const recentSessionInTab = new Map();
     const textBindings = new WeakMap();
@@ -625,6 +646,7 @@
       gear.title = text(storage ? 'chooseProfiles' : 'storageRequired');
       for (const button of list.children) localizeButton(button);
       renderText(status);
+      renderText(recovery);
       editor?.localize();
     }
 
@@ -718,7 +740,6 @@
       const original = [...list.children].map(button => button.dataset.profile);
       const moved = original.filter(name => name !== current.button.dataset.profile);
       const index = current.before === null ? moved.length : moved.indexOf(current.before);
-      if (index < 0) return;
       moved.splice(index, 0, current.button.dataset.profile);
       if (JSON.stringify(moved) === JSON.stringify(original)) { setText(status, 'orderUnchanged'); return; }
       const visible = new Set(original);
@@ -754,7 +775,6 @@
         try { list.setPointerCapture(drag.pointerId); } catch (_) { finishDrag(); return; }
       }
       drag.started = true;
-      suppressClick = true;
       drag.button.classList.add('hpb-dragging');
       nav.classList.add('hpb-reordering');
       setText(status, 'moving', drag.button.dataset.profile);
@@ -771,10 +791,17 @@
       return Math.hypot(drag.x - drag.startX, drag.y - drag.startY);
     }
 
+    function guardDragClick(kind, pointerId) {
+      const guard = {kind, pointerId};
+      dragClick = guard;
+      // Suppress only the compatibility click from this release.
+      setTimeout(() => { if (dragClick === guard) dragClick = null; }, 0);
+    }
+
     list.addEventListener('pointerdown', event => {
+      dragClick = null;
       if (event.pointerType !== 'mouse' || event.button !== 0 || !event.isPrimary) return;
       finishDrag();
-      suppressClick = false;
       trackDrag('mouse', event.target, event, event.pointerId);
     });
     window.addEventListener('pointermove', event => {
@@ -789,15 +816,17 @@
     window.addEventListener('pointerup', event => {
       if (event.pointerType !== 'mouse' || event.button !== 0) return;
       if (drag?.kind === 'mouse' && event.pointerId === drag.pointerId) {
+        if (drag.started) guardDragClick('mouse', event.pointerId);
         moveContact(event);
         updateDropMark();
         finishDrag(true);
       }
-      // The compatibility click follows pointerup before the next task.
-      setTimeout(() => { suppressClick = false; }, 0);
     });
     const cancelMouseDrag = event => {
-      if (drag?.kind === 'mouse' && drag.pointerId === event.pointerId) finishDrag();
+      if (drag?.kind === 'mouse' && drag.pointerId === event.pointerId) {
+        dragClick = null;
+        finishDrag();
+      }
     };
     window.addEventListener('pointercancel', cancelMouseDrag);
     list.addEventListener('lostpointercapture', cancelMouseDrag);
@@ -813,10 +842,10 @@
     list.addEventListener('touchstart', event => {
       if (event.touches.length !== 1) return;
       finishDrag();
-      suppressClick = false;
+      dragClick = null;
       const contact = event.changedTouches[0];
       trackDrag('touch', event.target, contact, contact.identifier);
-      if (drag) drag.hold = setTimeout(beginDrag, 400);
+      if (drag) drag.hold = setTimeout(beginDrag, 500);
     }, {passive: true});
     list.addEventListener('touchmove', event => {
       const contact = heldTouch(event);
@@ -834,18 +863,25 @@
     list.addEventListener('touchend', event => {
       const contact = heldTouch(event);
       if (!contact) return;
-      if (drag.started) event.preventDefault();
+      if (drag.started) {
+        event.preventDefault();
+        guardDragClick('touch');
+      }
       moveContact(contact);
       const moved = !!drag.frame;
       if (moved) updateDropMark();
       finishDrag(moved);
     }, {passive: false});
-    list.addEventListener('touchcancel', event => { if (heldTouch(event)) finishDrag(); });
+    list.addEventListener('touchcancel', event => { dragClick = null; if (heldTouch(event)) finishDrag(); });
     list.addEventListener('contextmenu', event => {
       if (drag?.kind === 'touch') event.preventDefault();
     });
     list.addEventListener('click', event => {
-      if (suppressClick && event.detail !== 0) { event.preventDefault(); event.stopImmediatePropagation(); }
+      if (!dragClick || event.detail === 0) return;
+      const fromTouch = event.pointerType === 'touch' || event.sourceCapabilities?.firesTouchEvents;
+      const matches = dragClick.kind === 'touch' ? fromTouch : !fromTouch &&
+        (!event.pointerType || (event.pointerType === 'mouse' && event.pointerId === dragClick.pointerId));
+      if (matches) { dragClick = null; event.preventDefault(); event.stopImmediatePropagation(); }
     }, true);
     list.addEventListener('dragstart', event => event.preventDefault());
     document.addEventListener('keydown', event => {
@@ -880,12 +916,22 @@
       error.className = 'hpb-dialog-error';
       error.setAttribute('role', 'alert');
       error.hidden = true;
+      function clearEmptyWarning() {
+        if (textBindings.get(error)?.[0] === 'emptySelection' && choices.querySelector('input:checked')) {
+          error.hidden = true;
+          setText(error);
+        }
+      }
+      choices.addEventListener('change', clearEmptyWarning);
       const footer = document.createElement('div');
       footer.className = 'hpb-dialog-footer';
       const additions = document.createElement('div');
       additions.className = 'hpb-dialog-add';
       const createNote = document.createElement('p');
       const rows = () => [...choices.children];
+      const rosterKey = names => JSON.stringify([...names].sort());
+      let editorRoster = null;
+      const fail = key => { setText(error, key); error.hidden = false; };
       function updateMoveControls() {
         const ordered = rows();
         ordered.forEach((row, i) => {
@@ -925,11 +971,13 @@
       }
       const all = action('all', 'all', tools, () => {
         for (const box of choices.querySelectorAll('input[data-profile]')) box.checked = true;
+        clearEmptyWarning();
       });
       const none = action('none', 'none', tools, () => {
         for (const box of choices.querySelectorAll('input[data-profile]')) box.checked = false;
       });
       const create = action('newProfile', 'create-profile', additions, () => {
+        if (!editorRoster || !editableProfileList(data)) return fail('profilesError');
         if (typeof openProfileCreate !== 'function') {
           setText(error, 'newProfileUnavailable');
           error.hidden = false;
@@ -937,17 +985,33 @@
         }
         dialog.close('create-profile');
       });
-      create.disabled = typeof openProfileCreate !== 'function';
+      create.disabled = true;
       const localizeCreateTitle = () => {
-        create.title = text(create.disabled ? 'newProfileUnavailable' : 'newProfileHint');
-        setText(createNote, create.disabled ? 'newProfileUnavailable' : 'newProfileHint');
+        const key = typeof openProfileCreate !== 'function' ? 'newProfileUnavailable' : 'newProfileHint';
+        create.title = text(key);
+        setText(createNote, key);
       };
       localizeCreateTitle();
       additions.append(createNote);
       action('cancel', 'cancel', footer, () => dialog.close());
-      const save = action('save', 'save', footer, () => {
+      const save = action('save', 'save', footer, async () => {
+        if (!editorRoster || save.disabled) return;
+        if (!choices.querySelector('input:checked')) return fail('emptySelection');
+        save.disabled = true;
+        // A fresh, full response is required at the write boundary, not just
+        // when the modal opens. Do not validate against a cached partial list.
+        if (loading) await loading;
+        if (!dialog.open) return;
+        const latest = await refresh(true);
+        if (!dialog.open) return;
+        if (!editableProfileList(latest) || latest !== data ||
+            rosterKey(availableProfiles().map(profile => profile.name)) !== editorRoster) {
+          editorRoster = null;
+          all.disabled = none.disabled = create.disabled = true;
+          return fail(latest?.single_profile_mode === true ? 'singleProfileSettings' : 'profilesError');
+        }
+        save.disabled = false;
         const names = [...choices.querySelectorAll('input[data-profile]:checked')].map(box => box.dataset.profile);
-        const fail = key => { setText(error, key); error.hidden = false; };
         if (!names.length) return fail('emptySelection');
         const oldOrder = storage.get('profileOrder', null);
         const shown = rows().map(row => row.querySelector('input').dataset.profile);
@@ -995,13 +1059,20 @@
         }, 0);
       }, {once: true});
       try { dialog.showModal(); } catch (_) { dialog.remove(); editor = null; gear.setAttribute('aria-expanded', 'false'); finish(); return closed; }
-      refresh(true).then(() => {
+      refresh(true).then(result => {
         if (!dialog.isConnected || !dialog.open) return;
-        if (!data) { setText(choices, 'profilesError'); return; }
+        if (result?.single_profile_mode === true) {
+          dialog.close();
+          if (typeof showToast === 'function') showToast(text('singleProfileSettings'));
+          return;
+        }
+        if (!editableProfileList(result) || result !== data) { setText(choices, 'profilesError'); return; }
         const selected = selection();
+        const profiles = orderedProfiles(availableProfiles());
+        editorRoster = rosterKey(profiles.map(profile => profile.name));
         textBindings.delete(choices);
         choices.replaceChildren();
-        for (const profile of orderedProfiles(availableProfiles())) {
+        for (const profile of profiles) {
           const row = document.createElement('div');
           row.className = 'hpb-choice-row';
           const label = document.createElement('label');
@@ -1018,6 +1089,7 @@
         }
         updateMoveControls();
         all.disabled = none.disabled = save.disabled = false;
+        create.disabled = typeof openProfileCreate !== 'function';
         choices.querySelector('input')?.focus({preventScroll: true});
       });
       return closed;
@@ -1061,13 +1133,20 @@
     function syncComposerSafety() {
       const session = currentSession();
       const active = activeProfile();
-      const mismatch = session?.session_id && session.session_id === transitionSource &&
-        validName(active) && !ownsSession(session, active);
-      if (mismatch && (pending || composerLocked) && !composer.inert) {
+      if (failedChat && session?.session_id !== failedChat.sid && ownsSession(session, active) && !loadingSession()) failedChat = null;
+      const mismatch = session?.session_id && validName(active) && !ownsSession(session, active);
+      const waiting = pending && session?.session_id && (session.session_id !== transitionSource || mismatch);
+      const blocked = failedChat || waiting || (composerLocked && mismatch);
+      if (blocked && !composer.inert) {
         composer.inert = composerLocked = true;
-      } else if (!mismatch && composerLocked) {
+      } else if (!blocked && composerLocked) {
         composer.inert = composerLocked = false;
       }
+      composer.classList.toggle('hpb-composer-locked', !!blocked);
+      recovery.hidden = !blocked;
+      if (blocked && pending && !failedChat) setText(recovery, 'switching', pending);
+      else if (blocked) setText(recovery, 'recoveryNeeded', active);
+      else if (recovery.textContent) setText(recovery);
     }
 
     function usableSession(session, hasMessages = false) {
@@ -1090,14 +1169,26 @@
       else recentSessionInTab.set(name, sid);
     }
 
-    window.registerHermesSessionOpenHandler?.((_sid, session, event) => {
+    const tracksSessionOpen = typeof window.registerHermesSessionOpenHandler === 'function';
+    window.registerHermesSessionOpenHandler?.((sid, session, event) => {
       // The native cross-profile retry uses force + skipProfileResolve. Normal
       // background refreshes should not count as the user visiting a chat.
       const opts = event.opts || {};
-      if (event.loaded && (!opts.force || opts.skipProfileResolve) && !opts.externalRefreshReason) {
+      if (event.preload && event.opts && failedChat?.sid === sid && !busy() && !loadingSession() && !creatingSession() &&
+          !opts.profileButtonsOwnedLoad && !opts.externalRefreshReason) {
+        const mounted = currentSession();
+        // A healthy mounted chat is normally a no-op on reselect. In recovery
+        // only, let that same native click reload the failed chat.
+        if (mounted?.session_id === sid && ownsSession(mounted, activeProfile())) opts.force = true;
+      }
+      if (event.loaded && ownedLoad && opts.profileButtonsOwnedLoad === ownedLoad) ownedLoad.opened = session;
+      if (event.loaded && !opts.profileButtonsOwnedLoad && (!opts.force || opts.skipProfileResolve) && !opts.externalRefreshReason) {
         rememberCurrentSession(session);
       }
-      if (event.loaded) syncComposerSafety();
+      if (event.loaded) {
+        if (failedChat && session === currentSession() && ownsSession(session, activeProfile())) failedChat = null;
+        syncComposerSafety();
+      }
     });
 
     function chooseExistingSession(sessions, name, saved) {
@@ -1171,19 +1262,40 @@
       const sourceSid = source?.session_id;
       let expectedLoad = loadGeneration();
       let expectedSwitch = switchGeneration();
+      let lastMounted = source;
       const replaced = () => loadGeneration() !== expectedLoad || switchGeneration() !== expectedSwitch ||
         creatingSession() || loadingSession() || nativeBusy();
       const atSource = () => currentSession()?.session_id === sourceSid;
+      const atOwnedSession = () => currentSession() === lastMounted;
       const abandoned = () => setText(status);
-      const openTarget = async target => {
+      const loadOwned = async (sid, profile, force = false) => {
+        if (replaced() || !atOwnedSession() || activeProfile() !== profile) return null;
+        const previous = lastMounted;
+        const receipt = ownedLoad = {opened: null};
         try {
-          const opening = loadSession(target.session_id, {skipProfileResolve: true, skipLineageResolve: true});
-          // Only adopt our own synchronous generation bump, not a later load.
+          // Keep the host's session loader, but drive at most one continuation
+          // ourselves. The host's nested retry skips its preload hook, so an
+          // unexplained generation bump cannot safely be adopted after await.
+          const opening = loadSession(sid, {force, skipProfileResolve: true,
+            skipLineageResolve: true, skipContinuationResolve: true, profileButtonsOwnedLoad: receipt});
           if (loadGeneration() === nextGeneration(expectedLoad)) expectedLoad = nextGeneration(expectedLoad);
           await opening;
         } catch (_) { /* Some WebUI versions return instead of throwing on HTTP errors. */ }
-        if (replaced() || activeProfile() !== name || (!atSource() && currentSession()?.session_id !== target.session_id)) return null;
-        return currentSession()?.session_id === target.session_id && ownsSession(currentSession(), name);
+        finally { ownedLoad = null; }
+        if (replaced() || activeProfile() !== profile) return null;
+        const session = currentSession();
+        if (session !== previous && session?.session_id !== sid) return null;
+        lastMounted = session;
+        const opened = receipt.opened === session || (!tracksSessionOpen && (!force || session !== previous));
+        return opened && session?.session_id === sid && ownsSession(session, profile);
+      };
+      const openTarget = async target => {
+        const sid = target.session_id;
+        const opened = await loadOwned(sid, name);
+        if (!opened) return opened;
+        const continuation = lastMounted.continuation_session_id;
+        return validSessionId(continuation) && continuation !== sid
+          ? await loadOwned(continuation, name, true) : true;
       };
       pending = name;
       transitionSource = sourceSid || '';
@@ -1255,24 +1367,28 @@
         }
         setText(status, 'active', activeProfile());
       } catch (_) {
-        if (replaced() || !atSource()) return abandoned();
+        if (replaced() || !atOwnedSession()) return abandoned();
         if (activeProfile() === name) {
           // Failed load/create can leave the old session mounted with its
           // transcript cleared. Restore both the profile and that exact chat.
+          let restoredChat = false;
           try {
             const reverting = switchForExistingChat(from);
             expectedSwitch = nextGeneration(expectedSwitch);
             const restored = await reverting;
-            if (replaced() || !atSource()) return abandoned();
+            if (replaced() || !atOwnedSession()) return abandoned();
             if (restored === true && activeProfile() === from && sourceSid) {
-              const reload = loadSession(sourceSid, {force: true, skipProfileResolve: true, skipLineageResolve: true});
-              expectedLoad = nextGeneration(expectedLoad);
-              await reload;
+              restoredChat = await loadOwned(sourceSid, from, true);
+              if (restoredChat === null) return abandoned();
+            } else if (restored === true && activeProfile() === from && !sourceSid) {
+              restoredChat = true;
             }
           } catch (_) { /* Report the actual profile, never a claimed rollback. */ }
-          if (replaced() || !atSource()) return abandoned();
+          if (replaced() || !atOwnedSession()) return abandoned();
+          if (!restoredChat) failedChat = {sid: currentSession()?.session_id || ''};
         }
-        setText(status, 'switchFailedFor', name, activeProfile() || from);
+        if (failedChat) setText(status, 'recoveryNeeded', activeProfile() || from);
+        else setText(status, 'switchFailedFor', name, activeProfile() || from);
         if (typeof showToast === 'function') showToast(status.textContent, 0, 'error');
       } finally {
         syncComposerSafety();
@@ -1280,6 +1396,51 @@
         sync();
       }
     }
+
+    const toolbarButtons = () => [...list.children, gear];
+    const toolbarKey = button => button === gear ? '' : button.dataset.profile;
+    function syncToolbar() {
+      const buttons = toolbarButtons();
+      const enabled = buttons.filter(button => !button.disabled);
+      const target = enabled.find(button => toolbarKey(button) === toolbarFocus) ||
+        enabled.find(button => button.getAttribute('aria-pressed') === 'true') || enabled[0];
+      for (const button of buttons) button.tabIndex = button === target ? 0 : -1;
+      return target;
+    }
+    function updateEdges() {
+      list.classList.toggle('hpb-more-start', list.scrollLeft > 1);
+      list.classList.toggle('hpb-more-end', list.scrollWidth - list.clientWidth - list.scrollLeft > 1);
+    }
+    function revealButton(button) {
+      if (button === gear) return;
+      const bounds = button.getBoundingClientRect();
+      const box = list.getBoundingClientRect();
+      if (bounds.left < box.left) list.scrollLeft -= box.left - bounds.left;
+      else if (bounds.right > box.right) list.scrollLeft += bounds.right - box.right;
+    }
+    nav.addEventListener('focusin', ({target}) => {
+      if (!toolbarButtons().includes(target)) return;
+      toolbarFocus = toolbarKey(target);
+      syncToolbar();
+    });
+    nav.addEventListener('keydown', event => {
+      if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const buttons = toolbarButtons().filter(button => !button.disabled);
+      const i = buttons.indexOf(event.target);
+      if (i < 0) return;
+      let next;
+      if (event.key === 'Home') next = buttons[0];
+      else if (event.key === 'End') next = buttons.at(-1);
+      else if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        const step = event.key === 'ArrowRight' ? 1 : -1;
+        next = buttons[(i + step + buttons.length) % buttons.length];
+      } else return;
+      event.preventDefault();
+      next.focus({preventScroll: true});
+      revealButton(next);
+    });
+    list.addEventListener('scroll', updateEdges, {passive: true});
+    if (typeof ResizeObserver === 'function') new ResizeObserver(updateEdges).observe(list);
 
     function sync() {
       syncComposerSafety();
@@ -1289,6 +1450,7 @@
       const profiles = orderedProfiles(availableProfiles()).filter(p => selected === null || selected.has(p.name));
       nav.hidden = data.single_profile_mode === true;
       const key = JSON.stringify(profiles.map(p => p.name));
+      const restoreFocus = key !== renderedKey && list.contains(document.activeElement);
       if (drag && (key !== renderedKey || nav.hidden || busy())) finishDrag();
       if (key !== renderedKey) {
         renderedKey = key;
@@ -1315,17 +1477,18 @@
         button.disabled = switching || typeof switchToProfile !== 'function';
         button.classList.toggle('hpb-pending', button.dataset.profile === pending);
       }
+      const tabStop = syncToolbar();
+      if (restoreFocus && tabStop && document.activeElement === document.body && nav.getClientRects().length) {
+        tabStop.focus({preventScroll:true});
+        revealButton(tabStop);
+      }
       // Only scroll this row; never scroll the conversation or the page.
       if (active !== lastActive && !nav.hidden && nav.getClientRects().length) {
         lastActive = active;
         const selected = [...list.children].find(b => b.dataset.profile === active);
-        if (selected) {
-          const r = selected.getBoundingClientRect();
-          const box = list.getBoundingClientRect();
-          if (r.left < box.left) list.scrollLeft -= box.left - r.left;
-          else if (r.right > box.right) list.scrollLeft += r.right - box.right;
-        }
+        if (selected && !list.contains(document.activeElement)) revealButton(selected);
       }
+      updateEdges();
     }
 
     function pruneProfileStorage(profiles) {
@@ -1350,6 +1513,12 @@
       }
     }
 
+    function editableProfileList(result) {
+      return result?.single_profile_mode === false && Array.isArray(result.profiles) && result.profiles.length > 0 &&
+        result.profiles.every(profile => validName(profile?.name)) &&
+        new Set(result.profiles.map(profile => profile.name)).size === result.profiles.length;
+    }
+
     async function refresh(force = false) {
       if (loading || (!force && Date.now() - lastFetch < 60000)) return loading;
       loading = (async () => {
@@ -1360,10 +1529,9 @@
           if (!result || !Array.isArray(result.profiles)) return;
           data = result;
           lastFetch = Date.now();
-          if (result.profiles.length && result.profiles.every(profile => validName(profile?.name))) {
-            pruneProfileStorage(result.profiles);
-          }
+          if (editableProfileList(result)) pruneProfileStorage(result.profiles);
           sync();
+          return result;
         } catch (_) {
           // Do not invent profile names or fall back to unauthenticated requests.
           setText(status, 'refreshError');

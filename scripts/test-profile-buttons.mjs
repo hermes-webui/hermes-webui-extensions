@@ -18,13 +18,16 @@ async function fixture(t, options = {}) {
   {runScripts: 'outside-only', url: 'https://local.invalid/'});
   t.after(() => dom.window.close());
   const w = dom.window;
-  const rows = [main, old, recent, archived, chat('external', 'alpha', 40, {read_only:true}), chat('empty', 'alpha', 50, {message_count:0})];
+  const rows = [main, old, options.continuation ? {...recent, continuation_session_id:old.session_id} : recent,
+    archived, chat('external', 'alpha', 40, {read_only:true}), chat('empty', 'alpha', 50, {message_count:0})];
   const profiles = [{name:'default', is_default:true}, {name:'alpha'}, {name:'beta'}, {name:'hidden', visible:false}];
   const values = new Map(Object.entries(options.storage || {}));
   const calls = [];
+  let onOpen;
   const byId = id => w.document.getElementById(id);
   Object.assign(w, {
     matchMedia: () => ({matches: false, addEventListener() {}}),
+    registerHermesSessionOpenHandler: handler => { onOpen = handler; },
     S: {activeProfile:'default', session:main, messages:['example'], pendingFiles:[]},
     _profileSwitchOpeningExistingSession:false, _profileSwitchGeneration:0, _loadSessionGeneration:0,
     hermesExt: {register: () => ({settings:{storageOwned:true}, storage:{
@@ -33,7 +36,10 @@ async function fixture(t, options = {}) {
       getAll: () => Object.fromEntries(values), remove: k => values.delete(k),
     }})},
     api: async url => {
-      if (url === '/api/profiles') { calls.push(['profiles']); return {profiles}; }
+      if (url === '/api/profiles') {
+        calls.push(['profiles']);
+        return options.isolated ? {profiles:[profiles[0]], single_profile_mode:true} : {profiles, single_profile_mode:false};
+      }
       assert.match(url, /^\/api\/sessions\?/);
       if (url.includes('all_profiles=1')) return {all_profiles:true, sessions: rows};
       return {all_profiles:false, active_profile:w.S.activeProfile, sessions: rows.filter(r=>r.profile===w.S.activeProfile)};
@@ -51,6 +57,7 @@ async function fixture(t, options = {}) {
       calls.push(['load', sid, Boolean(opts?.force)]);
       if (options.missing?.includes(sid)) return;
       w.S.session = rows.find(row=>row.session_id===sid);
+      if (w.S.session) onOpen?.(sid, w.S.session, {loaded:true, opts});
     },
     async newSession() {
       calls.push(['new']);
@@ -112,6 +119,21 @@ test('clears a stale ID and rolls back if the new chat cannot be created', async
   assert.equal(f.values.has('lastSession:beta'), false);
   assert.equal(f.w.S.activeProfile, 'default');
   assert.deepEqual(f.calls.filter(c=>['new','load'].includes(c[0])), [['new'], ['load','main',true]]);
+});
+
+test('a failed continuation belongs to the switch and reloads the source on rollback', async t => {
+  const f = await fixture(t, {continuation:true, missing:['alpha_old']});
+  await f.click('alpha');
+  assert.equal(f.w.S.activeProfile, 'default');
+  assert.equal(f.w.S.session, main);
+  assert.deepEqual(f.calls.filter(c=>c[0]==='load'), [['load','alpha_recent',false], ['load','alpha_old',true], ['load','main',true]]);
+});
+
+test('single-profile responses leave order, selection and other last-chat IDs intact', async t => {
+  const storage = {profileOrder:['alpha','default'], selectedProfiles:['alpha','default'], 'lastSession:alpha':'alpha_old'};
+  const f = await fixture(t, {isolated:true, storage});
+  assert.deepEqual(Object.fromEntries(f.values), storage);
+  assert.equal(f.w.document.getElementById('hermes-profile-buttons').hidden, true);
 });
 
 test('preserves hidden profile settings, prunes only missing names and throttles focus', async t => {
