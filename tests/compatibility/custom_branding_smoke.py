@@ -237,8 +237,11 @@ extensions.install_extension('custom-branding','https://hermes-webui.github.io/h
                             configure(page)
                             if label == "after":
                                 page.get_by_role(
-                                    "button", name="Upload personal logo", exact=True
+                                    "button", name="Change personal logo", exact=True
                                 ).wait_for()
+                                assert page.locator(
+                                    ".hwx-branding-preview-logo img"
+                                ).is_visible()
                                 assert (
                                     page.locator(
                                         ".hwx-branding-picker input[type=text]"

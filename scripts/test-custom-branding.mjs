@@ -17,9 +17,12 @@ const test = (name, fn) => tests.push({name, fn});
 const button = (w, text) => [...w.document.querySelectorAll('.hwx-branding-picker button')].find(b=>b.textContent===text || b.getAttribute('aria-label')===text);
 const nameInput = w => w.document.querySelector('.hwx-branding-picker input[type=text]');
 async function harness({bootstrap={api_version:1,effective}, value=state, status=200, configureAccepted=true, personalImages=true, shortTimeouts=false}={}) {
-  const errors=[], requests=[];
+  const errors=[], reloadAttempts=[], requests=[];
   const vc = new VirtualConsole();
-  vc.on('jsdomError', e=> {if (!e.message.includes('Not implemented: navigation')) errors.push(e.message);});
+  vc.on('jsdomError', e=> {
+    if (e.message.includes('Not implemented: navigation')) reloadAttempts.push(e.message);
+    else errors.push(e.message);
+  });
   const dom = new JSDOM('<base href="/prefix/"><link rel="icon" href="native.png"><button id="configure">Configure</button><div class="app-titlebar-icon"><svg></svg></div><div class="empty-logo"><svg></svg></div>', {url:'https://example.test/prefix/session/abc', runScripts:'outside-only', pretendToBeVisual:true, virtualConsole:vc});
   const w = dom.window;
   const nativeSetTimeout = w.setTimeout.bind(w);
@@ -43,7 +46,7 @@ async function harness({bootstrap={api_version:1,effective}, value=state, status
     return {ok:result.status===200,status:result.status,headers:{get:()=> result.etag || '"exact-etag"'},json:async()=>copy(result.value)};
   };
   w.eval(source); await tick();
-  return {w,dom,errors,requests,setReply:fn=>{reply=fn;},async open({disabledOpener=false}={}){
+  return {w,dom,errors,reloadAttempts,requests,setReply:fn=>{reply=fn;},async open({disabledOpener=false}={}){
     const anchor=w.document.getElementById('configure');
     anchor.getBoundingClientRect=()=>({left:120,top:80,right:220,bottom:110,width:100,height:30});
     assert.equal(typeof configure,'function','Configure must always register');
@@ -277,7 +280,26 @@ test('image timeout keeps the selected image draft and does not retry it',()=>us
   assert.match(w.document.querySelector('.hwx-branding-preview-row').textContent,/Image ready to save/);
   assert.match(w.document.querySelector('.hwx-branding-save-status').textContent,/Save could not be confirmed/);
 }));
-for (const closeBy of ['button','escape']) test(`closing during Save by ${closeBy} aborts and drops a late response`,()=>use({},async({w,open,requests,setReply})=>{
+for (const closeBy of ['button','escape']) test(`closing by ${closeBy} ignores a valid late fetch response without posting metadata or reloading`,()=>use({},async({w,open,requests,reloadAttempts,setReply})=>{
+  await open();
+  const input=w.document.querySelector('[data-shared-image]');
+  Object.defineProperty(input,'files',{value:[new w.File(['png'],'shared.png',{type:'image/png'})]});
+  input.dispatchEvent(new w.Event('change'));
+  let signal, finish;
+  setReply((url,options)=>new Promise(resolve=>{signal=options.signal;finish=resolve;}));
+  button(w,'Save').click();await tick();
+  assert.equal(signal.aborted,false);
+  assert.equal(requests.filter(r=>r.options.method==='POST').length,1);
+  if (closeBy==='button') button(w,'Close').click();
+  else w.document.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+  assert.equal(w.document.querySelector('.hwx-branding-picker'),null);
+  assert.equal(signal.aborted,true);
+  finish({response:{ok:true,status:200,headers:{get:()=> '"late-image"'},json:async()=>copy(state)}});
+  await tick();
+  assert.equal(requests.filter(r=>r.options.method==='POST').length,1);
+  assert.equal(reloadAttempts.length,0);
+}));
+for (const closeBy of ['button','escape']) test(`closing by ${closeBy} never reloads after a valid late metadata response`,()=>use({},async({w,open,requests,reloadAttempts,setReply})=>{
   await open();
   let signal, finish;
   setReply((url,options)=>new Promise(resolve=>{signal=options.signal;finish=resolve;}));
@@ -285,11 +307,33 @@ for (const closeBy of ['button','escape']) test(`closing during Save by ${closeB
   assert.equal(signal.aborted,false);
   if (closeBy==='button') button(w,'Close').click();
   else w.document.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
-  assert.equal(w.document.querySelector('.hwx-branding-picker'),null);
-  assert.equal(signal.aborted,true);
-  finish({ok:true,status:200,headers:{get:()=> '"late"'},json:async()=>copy(state)});
+  finish({response:{ok:true,status:200,headers:{get:()=> '"late-metadata"'},json:async()=>copy(state)}});
   await tick();
   assert.equal(requests.filter(r=>r.options.method==='POST').length,1);
+  assert.equal(reloadAttempts.length,0);
+}));
+for (const closeBy of ['button','escape']) test(`closing by ${closeBy} ignores a valid late response body without posting metadata or reloading`,()=>use({},async({w,open,requests,reloadAttempts,setReply})=>{
+  await open();
+  const input=w.document.querySelector('[data-shared-image]');
+  Object.defineProperty(input,'files',{value:[new w.File(['png'],'shared.png',{type:'image/png'})]});
+  input.dispatchEvent(new w.Event('change'));
+  let signal, finishBody;
+  setReply((url,options)=>{
+    signal=options.signal;
+    return {response:{ok:true,status:200,headers:{get:()=> '"late-body"'},json:()=>new Promise(resolve=>{finishBody=resolve;})}};
+  });
+  button(w,'Save').click();await tick();
+  assert.equal(typeof finishBody,'function');
+  assert.equal(signal.aborted,false);
+  assert.equal(requests.filter(r=>r.options.method==='POST').length,1);
+  if (closeBy==='button') button(w,'Close').click();
+  else w.document.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+  assert.equal(w.document.querySelector('.hwx-branding-picker'),null);
+  assert.equal(signal.aborted,true);
+  finishBody(copy(state));
+  await tick();
+  assert.equal(requests.filter(r=>r.options.method==='POST').length,1);
+  assert.equal(reloadAttempts.length,0);
 }));
 test('partial image success keeps draft, reports the result, never uploads it again',()=>use({},async({w,open,requests,setReply})=>{
   await open();nameInput(w).value='Retained name';nameInput(w).dispatchEvent(new w.Event('input'));
