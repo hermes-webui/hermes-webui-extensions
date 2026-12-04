@@ -156,6 +156,17 @@ body.pf-mode-folders #sessionList { display: none !important; }
   align-items: center;
   gap: 6px;
 }
+/* local patch: inline snippet for core content-search hits */
+.pf-row-hit {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: .62;
+  font-size: .84em;
+  font-weight: 400;
+  font-style: italic;
+}
 .pf-row-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pf-row-time { flex-shrink: 0; font-size: 10.5px; color: var(--muted, #777); }
 .pf-row-more {

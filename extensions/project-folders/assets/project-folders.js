@@ -367,6 +367,11 @@
         '|' + (state.titleBusy[s.session_id] ? 1 : 0));
     }
     mix('m' + state.mode + '|' + (state.search || ''));
+    // local patch: core content-search hits must invalidate the render hash
+    try {
+      const ch = coreContentHits();
+      mix('h' + (ch ? ch.length : '') + (ch && ch[0] && ch[0].session_id || ''));
+    } catch (_) {}
     mix('c' + Object.keys(state.collapsed).filter(k => state.collapsed[k]).sort().join(','));
     mix('v' + Object.keys(state.visibleCounts).sort().map(k => k + ':' + state.visibleCounts[k]).join(','));
     mix('a' + (activeSid() || ''));
@@ -523,6 +528,28 @@
       state.search = (input.value || '').trim();
     }
 
+    // local patch: the core assigns _contentSearchResults from its
+    // content-search response and immediately repaints #sessionList — use
+    // that repaint (gated on a hit-signature change) as the signal to
+    // redraw the folder tree; hash guard keeps unchanged rounds free.
+    try {
+      const coreList = document.getElementById('sessionList');
+      let lastHitSig = '';
+      const hitSig = () => {
+        try {
+          const h = (typeof _contentSearchResults !== 'undefined' && Array.isArray(_contentSearchResults)) ? _contentSearchResults : [];
+          return h.length + ':' + (h[0] && h[0].session_id || '') + ':' + (h[h.length - 1] && h[h.length - 1].session_id || '');
+        } catch (_) { return ''; }
+      };
+      if (coreList) {
+        new MutationObserver(() => {
+          if (state.mode !== 'folders') return;
+          const sig = hitSig();
+          if (sig !== lastHitSig) { lastHitSig = sig; requestRefresh(120); }
+        }).observe(coreList, { childList: true });
+      }
+    } catch (_) {}
+
     // No EventSource here: core owns /api/sessions/events. We piggyback on
     // core's own sidebar refresh pipeline by wrapping window.refreshSessionList
     // (exported by core at sessions.js) — a pure pass-through that also
@@ -582,10 +609,36 @@
 
   /* ── DOM: render (reconcile, never full-rebuild per refresh) ─────────── */
 
+  // ── local patch: core content-search integration ──────────────────────
+  // The core keeps full-text search hits in `_contentSearchResults`
+  // (global lexical binding in static/sessions.js). Before this patch the
+  // folder view filtered titles only, so the core's content lane was
+  // invisible in folders mode (search looked "broken" — one title hit max).
+  function coreContentHits() {
+    try {
+      if (typeof _contentSearchResults === 'undefined') return null;
+      if (!Array.isArray(_contentSearchResults)) return null;
+      return _contentSearchResults;
+    } catch (_) { return null; }
+  }
+
+  function contentHitFor(sid) {
+    const hits = coreContentHits();
+    if (!hits || !hits.length) return null;
+    const key = String(sid || '');
+    for (let i = 0; i < hits.length; i++) {
+      const h = hits[i];
+      if (h && String(h.session_id || '') === key) return h;
+    }
+    return null;
+  }
+  // ── end local patch ───────────────────────────────────────────────────
+
   function visibleSessions() {
     const q = state.search.toLowerCase();
     if (!q) return state.sessions;
     return state.sessions.filter((s) => {
+      if (contentHitFor(s.session_id)) return true; // local patch: content hit
       const t0 = String(s.title || '').toLowerCase();
       const sid = String(s.session_id || '').toLowerCase();
       return t0.indexOf(q) !== -1 || sid.indexOf(q) !== -1;
@@ -1027,6 +1080,8 @@
     const attDot = el('span', 'pf-dot pf-dot-att');
     attDot.style.display = 'none';
     title.appendChild(el('span', 'pf-row-label'));
+    // local patch: inline preview for core content-search hits
+    title.appendChild(el('span', 'pf-row-hit'));
     title.appendChild(liveDot);
     title.appendChild(attDot);
     open.addEventListener('click', (e) => {
@@ -1071,7 +1126,7 @@
       }
     } catch (_) {}
 
-    const dom = { rowEl, open, title, label: title.querySelector('.pf-row-label'), liveDot, attDot, time, more };
+    const dom = { rowEl, open, title, label: title.querySelector('.pf-row-label'), hit: title.querySelector('.pf-row-hit'), liveDot, attDot, time, more };
     return dom;
   }
 
@@ -1096,6 +1151,21 @@
     if (active) dom.open.setAttribute('aria-current', 'page');
     else dom.open.removeAttribute('aria-current');
     dom.open.title = s.title || s.session_id;
+    // local patch: surface core content-search hits (snippet + tooltip)
+    try {
+      const hit = contentHitFor(s.session_id);
+      if (hit) {
+        let prev = String(hit.match_preview || '');
+        prev = prev.replace(/[<>]{3}/g, '').replace(/\s+/g, ' ').trim();
+        if (prev.length > 110) prev = prev.slice(0, 110) + '…';
+        dom.hit.textContent = prev ? ('· ' + prev) : ('· ' + L('pf_hit_in_text', 'match in text'));
+        dom.hit.style.display = '';
+        dom.open.title = prev ? ((s.title || s.session_id) + '\n' + prev) : dom.open.title;
+      } else if (dom.hit) {
+        dom.hit.textContent = '';
+        dom.hit.style.display = 'none';
+      }
+    } catch (_) {}
   }
 
   /* ── session actions ────────────────────────────────────────────────── */

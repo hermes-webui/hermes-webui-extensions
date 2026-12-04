@@ -15,6 +15,7 @@
  * Covers: grouping (incl. unknown-project fallback), pagination window +
  * active-row visibility, active highlight, new-chat binding options,
  * core session-open path, search clear sync without an 'input' event,
+ * adoption of the core's content-search lane (`_contentSearchResults`),
  * hash-skipped repaints / row identity / focus restore / queued follow-up
  * refresh, row menu actions (delete confirm gating, title regeneration),
  * the header mode toggle, and the HERMES.md save-gating contract.
@@ -39,7 +40,7 @@ function checkEqual(actual, expected, message) {
 }
 const tick = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function makeHarness({ projects = [], sessions = [], session = null, dialogs = null, coreMenu = false } = {}) {
+function makeHarness({ projects = [], sessions = [], session = null, dialogs = null, coreMenu = false, coreGlobals = '' } = {}) {
   const dom = new JSDOM(
     `<div id="panelChat">
        <div class="panel-head"><span>Chat</span>
@@ -125,7 +126,7 @@ function makeHarness({ projects = [], sessions = [], session = null, dialogs = n
     return { ok: false, status: 404, json: async () => ({ error: 'unknown ' + url }) };
   };
   w.matchMedia = () => ({ matches: false });
-  w.eval(source);
+  w.eval(coreGlobals + source);
   h.pf = () => w.__PF__;
   h.rows = () => [...h.d.querySelectorAll('#pf-folders .pf-row')];
   h.rowFor = (sid) => h.d.querySelector(`#pf-folders .pf-row[data-sid="${sid}"]`);
@@ -316,6 +317,47 @@ async function main() {
     h.d.getElementById('sessionSearchClear').hidden = true; // hidden-attr mutation the ext watches
     await tick(180);
     checkEqual(h.d.querySelectorAll('#pf-folders .pf-row').length, 2, 'programmatic clear resyncs the folder list');
+    h.close();
+  }
+
+  // ── 6b. core content-search hits surface in the folder tree ───────────
+  {
+    // The core keeps full-text search hits in `_contentSearchResults`
+    // (a global lexical binding in core's sessions.js) and repaints
+    // #sessionList right after assigning them. The folder view must adopt
+    // both signals, not just the title filter.
+    const sessions = [session('s1', { title: 'Quarterly report' }), session('s2', { title: 'Hardware invoices' })];
+    const h = makeHarness({
+      projects: [], sessions,
+      coreGlobals: 'var _contentSearchResults = (globalThis.__coreHits = globalThis.__coreHits || []);\n',
+    });
+    await boot(h);
+    const input = h.d.getElementById('sessionSearch');
+    input.value = 'reconciliation';
+    input.dispatchEvent(new h.w.Event('input'));
+    await tick(180);
+    checkEqual(h.d.querySelectorAll('#pf-folders .pf-row').length, 0,
+      'a content-only query initially hides title-non-matching rows');
+    // core assigns the content lane, then repaints #sessionList
+    h.w.__coreHits.push({ session_id: 's1', match_preview: 'the <<<reconciliation>>> ledger closed' });
+    const list = h.d.getElementById('sessionList');
+    const marker = h.d.createTextNode('');
+    list.appendChild(marker);
+    list.removeChild(marker);
+    await tick(250); // observer debounce + render
+    const hitRow = h.rowFor('s1');
+    check(!!hitRow, 'core content hit appears in the folder tree without a title match');
+    const hitSpan = hitRow && hitRow.querySelector('.pf-row-hit');
+    check(!!hitSpan && hitSpan.style.display !== 'none', 'content hit row shows the snippet element');
+    check(hitSpan && hitSpan.textContent.includes('reconciliation') && !hitSpan.textContent.includes('<<<'),
+      'snippet text comes from match_preview with highlight markers stripped');
+    check(!h.rowFor('s2'), 'non-matching sessions stay hidden');
+    // lane emptied + repaint -> the content row goes away again
+    h.w.__coreHits.length = 0;
+    list.appendChild(marker);
+    list.removeChild(marker);
+    await tick(250);
+    check(!h.rowFor('s1'), 'rows drop out when the content lane empties');
     h.close();
   }
 
