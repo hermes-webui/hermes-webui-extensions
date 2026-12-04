@@ -15,14 +15,16 @@ const tests = [];
 const test = (name, fn) => tests.push({name, fn});
 const button = (w, text) => [...w.document.querySelectorAll('.hwx-branding-picker button')].find(b=>b.textContent===text || b.getAttribute('aria-label')===text);
 const nameInput = w => w.document.querySelector('.hwx-branding-picker input[type=text]');
-async function harness({bootstrap={api_version:1,effective}, value=state, status=200, configureAccepted=true}={}) {
+async function harness({bootstrap={api_version:1,effective}, value=state, status=200, configureAccepted=true, personalImages=true}={}) {
   const errors=[], requests=[];
   const vc = new VirtualConsole();
   vc.on('jsdomError', e=> {if (!e.message.includes('Not implemented: navigation')) errors.push(e.message);});
   const dom = new JSDOM('<base href="/prefix/"><link rel="icon" href="native.png"><button id="configure">Configure</button><div class="app-titlebar-icon"><svg></svg></div><div class="empty-logo"><svg></svg></div>', {url:'https://example.test/prefix/session/abc', runScripts:'outside-only', pretendToBeVisual:true, virtualConsole:vc});
   const w = dom.window;
-  w.localStorage.setItem('hermes-ext-custom-branding-logo',local);
-  w.localStorage.setItem('hermes-ext-custom-branding-favicon',local);
+  if (personalImages) {
+    w.localStorage.setItem('hermes-ext-custom-branding-logo',local);
+    w.localStorage.setItem('hermes-ext-custom-branding-favicon',local);
+  }
   if (bootstrap!==null) w.__HERMES_INSTANCE_BRANDING__=copy(bootstrap);
   w.__HERMES_CONFIG__={csrfToken:'test-only'};
   let configure;
@@ -170,13 +172,24 @@ test('targeted editor copy has one recovery action, distinct image labels and Re
   assert.ok(button(w,'Save').classList.contains('hwx-branding-btn--primary'));
   assert.ok(w.document.querySelector('.hwx-branding-destructive'));
   assert.ok(w.document.querySelector('.hwx-branding-personal-heading'));
-  for (const label of ['Upload shared image','Upload personal logo','Upload personal favicon']) assert.ok(button(w,label));
+  for (const label of ['Upload shared image','Change personal logo','Change personal favicon']) assert.ok(button(w,label));
   assert.match(w.document.querySelector('.hwx-branding-picker').textContent,/reloads this page/i);
   let confirmation=''; w.confirm=message=>{confirmation=message;return false;};
   button(w,'Reset shared branding…').click();
   assert.match(confirmation,/The page will reload/);
   button(w,'Close').click(); setReply(async()=>{throw new Error('offline');}); await open();
   assert.equal([...w.document.querySelectorAll('.hwx-branding-picker button')].filter(b=>b.textContent==='Retry'||b.textContent==='Refresh shared settings').length,1);
+}));
+test('empty personal-image state has distinct Upload labels',()=>use({
+  personalImages:false,
+  value:{...state,config:{...state.config,enabled:false},effective:{...effective,active:false}}
+},async({w,open})=>{
+  await open();
+  assert.ok(button(w,'Upload shared image'));
+  assert.ok(button(w,'Upload personal logo'));
+  assert.ok(button(w,'Upload personal favicon'));
+  assert.equal(button(w,'Change personal logo'),undefined);
+  assert.equal(button(w,'Change personal favicon'),undefined);
 }));
 test('missing normalizer disables upload only; missing provider still permits disable/reset',()=>use({value:{...state,can_upload:false}},async({w,open})=>{
   await open();assert.equal(button(w,'Save').disabled,false);assert.equal(w.document.querySelector('[data-shared-image]').disabled,true);
