@@ -53,6 +53,7 @@
   let management = null;
   let etag = null;
   let busy = false;
+  let activeWrite = null;
   let configureResolve = null;
   let configureRegistered = false;
   let readEpoch = 0;
@@ -93,26 +94,33 @@
       if (epoch === readEpoch) { applyAll(); rebuildPicker(); }
     }
   }
-  async function postShared(patch, image = false) {
+  async function postShared(patch, image = false, operation) {
     const match = etag;
     etag = null; // Unknown outcomes must be read explicitly, never replayed.
     const headers = {'Content-Type': image ? 'image/png' : 'application/json', 'If-Match': match};
     const token = window.__HERMES_CONFIG__?.csrfToken;
     if (token) headers['X-Hermes-CSRF-Token'] = token;
-    const response = await fetch(endpoint(image ? '/image' : ''), {
-      method: 'POST', credentials: 'same-origin', cache: 'no-store', headers,
-      body: image ? patch : JSON.stringify(patch)
-    });
-    if (!response.ok) throw new Error(response.status === 412 ?
-      'Changed elsewhere. Refresh shared settings, review your draft, then save again.' :
-      'Save could not be confirmed. Refresh shared settings before trying again.');
-    const value = await response.json();
-    if (!validManagement(value)) throw new Error('invalid');
-    management = value;
-    shared = {api_version: 1, effective: value.effective};
-    window.__HERMES_INSTANCE_BRANDING__ = shared;
-    etag = response.headers.get('ETag');
-    applyAll();
+    const timeout = setTimeout(() => {
+      operation.controller.abort();
+    }, image ? 60000 : 20000);
+    try {
+      const response = await fetch(endpoint(image ? '/image' : ''), {
+        method: 'POST', credentials: 'same-origin', cache: 'no-store', headers,
+        body: image ? patch : JSON.stringify(patch), signal: operation.controller.signal
+      });
+      if (operation.cancelled || operation.controller.signal.aborted) throw new Error('cancelled');
+      if (!response.ok) throw new Error(response.status === 412 ?
+        'Changed elsewhere. Refresh shared settings, review your draft, then save again.' :
+        'Save could not be confirmed. Refresh shared settings before trying again.');
+      const value = await response.json();
+      if (operation.cancelled || operation.controller.signal.aborted) throw new Error('cancelled');
+      if (!validManagement(value)) throw new Error('invalid');
+      management = value;
+      shared = {api_version: 1, effective: value.effective};
+      window.__HERMES_INSTANCE_BRANDING__ = shared;
+      etag = response.headers.get('ETag');
+      applyAll();
+    } finally { clearTimeout(timeout); }
   }
   async function writeShared(reset = false) {
     if (busy || !management?.can_manage || !etag) return;
@@ -124,12 +132,15 @@
     if (reset && !window.confirm('Reset shared images and the branding-owned name? Personal browser images are retained. The page will reload.')) return;
     ++readEpoch;
     busy = true;
+    const operation = {controller: new AbortController(), cancelled: false};
+    activeWrite = operation;
     saveMessage = 'Saving…';
     rebuildPicker();
     let imageSaved = false;
     try {
       if (!reset && pending.file) {
-        await postShared(pending.file, true);
+        await postShared(pending.file, true, operation);
+        if (operation.cancelled) return;
         imageSaved = true;
         draft.file = null;
         clearPreview();
@@ -137,18 +148,25 @@
       }
       await postShared(reset ? {action: 'reset'} : {
         instance_name: pending.name, manages_instance_name: pending.adopt, enabled: pending.enabled
-      });
+      }, false, operation);
+      if (operation.cancelled) return;
       draft = null;
+      draftDirty = false;
       clearPreview();
       // Core owns the complete initial shell (title owners, manifest/Apple links,
       // notification metadata). Refresh once after the whole Save, not per HTTP step.
       location.reload();
     } catch (error) {
+      if (operation.cancelled) return;
       etag = null;
       saveMessage = (imageSaved ? 'Image saved; the remaining changes could not be confirmed. ' : '') +
         (error.message.startsWith('Changed elsewhere') ? error.message :
           'Save could not be confirmed. Refresh shared settings before trying again.');
-    } finally { busy = false; rebuildPicker(); }
+    } finally {
+      if (activeWrite === operation) activeWrite = null;
+      busy = false;
+      rebuildPicker();
+    }
   }
   function clearPreview() {
     if (previewURL) URL.revokeObjectURL(previewURL);
@@ -345,6 +363,14 @@
 
   // ── picker popover ─────────────────────────────────────────────────────────
   function closePicker() {
+    if (busy && activeWrite) {
+      activeWrite.cancelled = true;
+      activeWrite.controller.abort();
+      activeWrite = null;
+      busy = false;
+      etag = null;
+      ++readEpoch;
+    }
     if (picker) { picker.remove(); picker = null; }
     if (repositionFrame) window.cancelAnimationFrame(repositionFrame);
     repositionFrame = 0; previousAnchorRect = null; stableAnchorFrames = 0;
@@ -362,7 +388,7 @@
   function esc(ev) {
     if (ev.key === 'Escape') {
       ev.preventDefault(); ev.stopPropagation();
-      if (!busy) closePicker();
+      closePicker();
     }
   }
 
@@ -547,10 +573,23 @@
     if (busy || !etag || !management?.can_manage) return;
     if (!window.confirm('Disable shared branding? The page will reload.')) return;
     if (draft) { draft.enabled = false; draftDirty = true; }
-    busy = true; ++readEpoch; rebuildPicker();
-    try { await postShared({enabled: false}); location.reload(); }
-    catch (_) { etag = null; saveMessage = 'Save could not be confirmed. Refresh shared settings before trying again.'; }
-    finally { busy = false; rebuildPicker(); }
+    busy = true; ++readEpoch;
+    const operation = {controller: new AbortController(), cancelled: false};
+    activeWrite = operation;
+    rebuildPicker();
+    try {
+      await postShared({enabled: false}, false, operation);
+      if (!operation.cancelled) location.reload();
+    } catch (_) {
+      if (!operation.cancelled) {
+        etag = null;
+        saveMessage = 'Save could not be confirmed. Refresh shared settings before trying again.';
+      }
+    } finally {
+      if (activeWrite === operation) activeWrite = null;
+      busy = false;
+      rebuildPicker();
+    }
   }
   function buildPickerBody() {
     const frag = document.createDocumentFragment();
@@ -558,7 +597,6 @@
     const label = document.createElement('span'); label.textContent = 'Custom Branding'; title.appendChild(label);
     const close = document.createElement('button');
     close.type = 'button'; close.className = 'hwx-branding-btn hwx-branding-close'; close.textContent = '×';
-    close.disabled = busy;
     close.setAttribute('aria-label', 'Close'); close.addEventListener('click', closePicker);
     title.appendChild(close); frag.appendChild(title);
     if (management) frag.appendChild(sharedSection());

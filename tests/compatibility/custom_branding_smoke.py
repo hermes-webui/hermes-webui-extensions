@@ -46,6 +46,35 @@ def visible_bounds(page):
     }""")
 
 
+def save_contrast_samples(page):
+    return page.locator(".hwx-branding-btn--primary").evaluate("""button => {
+      const root = document.documentElement;
+      const dark = root.classList.contains('dark');
+      const skin = root.getAttribute('data-skin');
+      const rgb = value => value.match(/[\\d.]+/g).slice(0, 3).map(Number);
+      const luminance = value => value.map(channel => {
+        channel /= 255;
+        return channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4;
+      }).reduce((sum, channel, index) => sum + channel * [.2126, .7152, .0722][index], 0);
+      const measure = name => {
+        const style = getComputedStyle(button);
+        const a = luminance(rgb(style.color)), b = luminance(rgb(style.backgroundColor));
+        return {theme: name, text: style.color, background: style.backgroundColor,
+          ratio: Number(((Math.max(a, b) + .05) / (Math.min(a, b) + .05)).toFixed(2))};
+      };
+      const samples = [];
+      root.classList.remove('dark'); root.removeAttribute('data-skin');
+      samples.push(measure('default light'));
+      root.classList.add('dark');
+      samples.push(measure('default dark'));
+      root.classList.remove('dark'); root.setAttribute('data-skin', 'ares');
+      samples.push(measure('Ares light'));
+      root.classList.toggle('dark', dark);
+      if (skin === null) root.removeAttribute('data-skin'); else root.setAttribute('data-skin', skin);
+      return samples;
+    }""")
+
+
 def shot(page, evidence, label, width):
     page.set_viewport_size({"width": width, "height": 900 if width == 1440 else 664})
     page.evaluate("new Promise(resolve=>requestAnimationFrame(resolve))")
@@ -71,6 +100,7 @@ def main():
         "status": "failed",
         "engines": [],
         "checks": [],
+        "save_contrast": [],
         "cache": "Fresh contexts, service workers blocked, browser HTTP cache disabled by request routing",
         "artifact_sha256": hashlib.sha256(args.artifact.read_bytes()).hexdigest(),
         "core_sha": subprocess.check_output(
@@ -207,8 +237,8 @@ extensions.install_extension('custom-branding','https://hermes-webui.github.io/h
                             configure(page)
                             if label == "after":
                                 page.get_by_role(
-                                    "button", name="Upload…", exact=True
-                                ).first.wait_for()
+                                    "button", name="Upload personal logo", exact=True
+                                ).wait_for()
                                 assert (
                                     page.locator(
                                         ".hwx-branding-picker input[type=text]"
@@ -233,10 +263,12 @@ extensions.install_extension('custom-branding','https://hermes-webui.github.io/h
                                 page.locator(
                                     ".hwx-branding-preview-logo img"
                                 ).wait_for()
-                                assert page.locator("details").count() == 0
                                 assert page.locator(
                                     ".hwx-branding-preview-logo img"
                                 ).is_visible()
+                                page.get_by_role(
+                                    "button", name="Change personal logo", exact=True
+                                ).wait_for()
                             for width in (1440, 390):
                                 page.locator('.hwx-branding-picker').get_by_role(
                                     "button", name="Close", exact=True
@@ -276,6 +308,9 @@ extensions.install_extension('custom-branding','https://hermes-webui.github.io/h
                         page = c.new_page()
                         page.goto(url, wait_until="domcontentloaded")
                         configure(page)
+                        contrasts = save_contrast_samples(page)
+                        assert all(sample["ratio"] >= 4.5 for sample in contrasts), contrasts
+                        results["save_contrast"].extend(contrasts)
                         initial_manifest = c.request.get(url + "/manifest.json").json()
                         page.locator("#hwxSharedName").fill("Team Console")
                         page.get_by_label("Remove this name").check()
@@ -351,13 +386,7 @@ extensions.install_extension('custom-branding','https://hermes-webui.github.io/h
                         configure(page)
                         for width in (1440, 390):
                             shot(page, evidence, engine + "-after-manager", width)
-                        page.locator(".hwx-branding-picker summary").click()
-                        visible_bounds(page)
-                        assert page.locator(".hwx-branding-picker details").evaluate(
-                            "e=>e.open"
-                        )
-                        page.locator(".hwx-branding-picker summary").click()
-                        visible_bounds(page)
+                        assert page.locator(".hwx-branding-personal-note").is_visible()
                         assert page.locator(".hwx-branding-picker button").evaluate_all(
                             "es=>es.every(e=>e.getBoundingClientRect().height>=44)"
                         )
