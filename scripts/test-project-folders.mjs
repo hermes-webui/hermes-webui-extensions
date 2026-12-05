@@ -329,7 +329,10 @@ async function main() {
     const sessions = [session('s1', { title: 'Quarterly report' }), session('s2', { title: 'Hardware invoices' }), session('s9', { title: 'Lunch plans' })];
     const h = makeHarness({
       projects: [], sessions,
-      coreGlobals: 'var _contentSearchResults = (globalThis.__coreHits = globalThis.__coreHits || []);\n',
+      // The core REPLACES the array for every accepted response, so the
+      // harness swaps it the same way instead of mutating in place.
+      coreGlobals: 'var _contentSearchResults = (globalThis.__coreHits = globalThis.__coreHits || []);\n'
+        + 'globalThis.__setCoreHits = function (arr) { _contentSearchResults = arr; globalThis.__coreHits = arr; };\n',
     });
     await boot(h);
     const input = h.d.getElementById('sessionSearch');
@@ -342,9 +345,9 @@ async function main() {
     // are the core's REAL format: plain whitespace-normalised text with `...`
     // cut ends (api/routes.py trims to ~124 chars); there are no <<< >>>
     // markers, so nothing may be stripped from them
-    h.w.__coreHits.push(
+    h.w.__setCoreHits([
       { session_id: 's1', match_preview: '...closed the reconciliation ledger for Q3' },
-      { session_id: 's2', match_preview: 'reboot failed right after >>> main <<< in the boot log' });
+      { session_id: 's2', match_preview: 'reboot failed right after >>> main <<< in the boot log' }]);
     const list = h.d.getElementById('sessionList');
     const marker = h.d.createTextNode('');
     list.appendChild(marker);
@@ -363,7 +366,7 @@ async function main() {
       'python-style >>> in a real preview is NOT stripped as a fake marker');
     check(!h.rowFor('s9'), 'sessions outside the content lane stay hidden');
     // lane emptied + repaint -> the content row goes away again
-    h.w.__coreHits.length = 0;
+    h.w.__setCoreHits([]);
     list.appendChild(marker);
     list.removeChild(marker);
     await tick(250);
@@ -385,13 +388,17 @@ async function main() {
     ];
     const h = makeHarness({
       projects: [], sessions,
-      coreGlobals: 'var _contentSearchResults = (globalThis.__coreHits = globalThis.__coreHits || []);\n',
+      // The core REPLACES the array for every accepted response, so the
+      // harness swaps it the same way instead of mutating in place.
+      coreGlobals: 'var _contentSearchResults = (globalThis.__coreHits = globalThis.__coreHits || []);\n'
+        + 'globalThis.__setCoreHits = function (arr) { _contentSearchResults = arr; globalThis.__coreHits = arr; };\n',
     });
     await boot(h);
     const input = h.d.getElementById('sessionSearch');
     const list = h.d.getElementById('sessionList');
     const repaint = () => { const m = h.d.createTextNode(''); list.appendChild(m); list.removeChild(m); };
-    const setHits = (arr) => { h.w.__coreHits.length = 0; for (const x of arr) h.w.__coreHits.push(x); };
+    // faithful to core: every accepted response assigns a NEW array
+    const setHits = (arr) => { h.w.__setCoreHits(arr.slice()); };
     const snippet = (sid) => { const r = h.rowFor(sid); return r && r.querySelector('.pf-row-hit') && r.querySelector('.pf-row-hit').textContent; };
 
     input.value = 'amberly';
@@ -472,6 +479,144 @@ async function main() {
     await h.refresh();
     check(!!h.groupBody('p2'), 'clearing the query restores every folder');
     h.close();
+  }
+
+  // ── 6e. review round 2: identity attribution, mode entry, pending copy ──
+  // Fix 1: core assigns a NEW array per accepted response and two queries
+  // routinely return identical content — attribution must key on identity.
+  // Fix 2: attribution also runs in Classic, and entering Folders must not
+  // relabel a lane that belongs to another query.
+  // Fix 3: "No conversations match" only after core answered for THIS query;
+  // before that the same slot says "Searching…".
+  {
+    const CORE_GLOBALS = 'var _contentSearchResults = (globalThis.__coreHits = globalThis.__coreHits || []);\n'
+      + 'globalThis.__setCoreHits = function (arr) { _contentSearchResults = arr; globalThis.__coreHits = arr; };\n';
+    const mk = () => makeHarness({
+      projects: [],
+      sessions: [
+        session('s1', { title: 'Alpha one' }),
+        session('s2', { title: 'Beta two' }),
+        session('s3', { title: 'Gamma three' }),
+      ],
+      coreGlobals: CORE_GLOBALS,
+    });
+    const wire = (h) => {
+      const list = h.d.getElementById('sessionList');
+      const input = h.d.getElementById('sessionSearch');
+      return {
+        input,
+        // core's own idiom: assign the array, then repaint #sessionList
+        setHits: (arr) => { h.w.__setCoreHits(arr.map(x => Object.assign({}, x))); const m = h.d.createTextNode(''); list.appendChild(m); list.removeChild(m); },
+        type: async (q) => { input.value = q; input.dispatchEvent(new h.w.Event('input')); await tick(180); },
+        empty: () => h.d.querySelector('#pf-folders .pf-empty'),
+      };
+    };
+
+    // (a) a refinement whose hits are byte-identical must not hide them
+    {
+      const h = mk(); const { input, setHits, type, empty } = wire(h);
+      await boot(h);
+      const same = [
+        { session_id: 's1', match_preview: 'the tide gate ledger' },
+        { session_id: 's2', match_preview: 'low tide at the pier' },
+      ];
+      await type('tide');
+      setHits(same);
+      await tick(250);
+      checkEqual(h.rows().length, 2, 'fix 1: the first query renders its content hits');
+      await type('tidewater');
+      checkEqual(h.rows().length, 0, 'fix 1: the previous lane is hidden while the new query is in flight');
+      check(!!empty() && empty().textContent.includes('Searching'),
+        'fix 3: mid-search the slot says Searching… rather than no-match');
+      setHits(same);
+      await tick(250);
+      checkEqual(h.rows().length, 2, 'fix 1: an identical-content new array after a refinement is shown, not hidden');
+      await type('Tidewater');
+      setHits(same);
+      await tick(250);
+      checkEqual(h.rows().length, 2, 'fix 1: a case-only change with an identical array keeps every content hit');
+      check(!!h.rowFor('s2') && h.rowFor('s2').querySelector('.pf-row-hit').style.display !== 'none',
+        'fix 1: the kept rows still carry their snippets');
+      h.close();
+    }
+
+    // (b) Classic → Folders with the new search pending, answered and failed
+    for (const outcome of ['answered', 'failed']) {
+      const h = mk(); const { setHits, type, empty } = wire(h);
+      await boot(h);
+      h.d.getElementById('pf-mode-toggle').click();          // → Classic
+      await tick(60);
+      check(!h.d.body.classList.contains('pf-mode-folders'), 'fix 2: the harness is in Classic mode');
+      await type('zephyrine');
+      setHits([
+        { session_id: 's1', match_preview: 'zephyrine glass' },
+        { session_id: 's2', match_preview: 'mount zephyrine' },
+      ]);
+      await tick(250);                                        // settles while Classic shows the list
+      await type('quillmoss');                                // its request is held
+      h.d.getElementById('pf-mode-toggle').click();          // → Folders mid-search
+      await tick(300);
+      checkEqual(h.rows().length, 0,
+        `fix 2: entering Folders does not show the previous query's rows (${outcome})`);
+      if (outcome === 'answered') {
+        setHits([{ session_id: 's3', match_preview: 'port quillmoss' }]);
+        await tick(250);
+        check(!!h.rowFor('s3'), 'fix 2: the answer the pending query gets lands when it arrives');
+      } else {
+        check(!!empty() && empty().textContent.includes('Searching'),
+          'fix 2+3: a failed search shows the pending line, not stale rows');
+        await tick(4400);                                     // past the answer fallback
+        check(!!empty() && empty().textContent.includes('No conversations match'),
+          'fix 3: after the fallback a never-answered query says no-match');
+      }
+      h.close();
+    }
+
+    // (c) title matches survive the pending phase; an answered zero-hit query
+    //     gets the no-match line immediately
+    {
+      const h = makeHarness({
+        projects: [],
+        sessions: [session('sv', { title: 'Vermeil lantern' }), session('s2', { title: 'Beta two' })],
+        coreGlobals: CORE_GLOBALS,
+      });
+      const { setHits, type, empty } = wire(h);
+      await boot(h);
+      await type('vermeil');
+      check(!!h.rowFor('sv'), 'fix 3: title matches stay while core has not answered yet');
+      await type('zbor');
+      const pending = empty();
+      check(!!pending && pending.textContent.includes('Searching'), 'fix 3: a first query with no match says Searching…');
+      check(!!pending && pending.classList.contains('pf-empty--pending'),
+        'fix 3: the pending line uses the muted variant of the same slot');
+      setHits([]);                                            // core answered: zero content hits
+      await tick(250);
+      check(!!empty() && empty().textContent.includes('No conversations match'),
+        'fix 3: an answered zero-hit query shows the no-match line at once');
+      h.close();
+    }
+
+    // (d) the preview can never become markup (review's top test gap)
+    {
+      const h = mk(); const { setHits, type } = wire(h);
+      await boot(h);
+      await type('ink');
+      const nasty = '<img src=x onerror=alert(1)> the ink <b>well</b> ran dry';
+      setHits([{ session_id: 's1', match_preview: nasty }]);
+      await tick(250);
+      const row = h.rowFor('s1');
+      const span = row && row.querySelector('.pf-row-hit');
+      check(!!span, 'preview test: the hit row rendered');
+      check(!!row && !row.querySelector('img') && !row.querySelector('b'),
+        'preview stays text: no <img> or <b> element is created from match_preview');
+      check(!!row && !row.querySelector('[onerror], [src], [href^="javascript"]'),
+        'no handler or src attribute leaks out of the preview text');
+      const stray = span ? [...span.querySelectorAll('*')].filter(n =>
+        !n.classList.contains('session-search-hit') && !n.classList.contains('session-search-hit-preview')) : [];
+      check(stray.length === 0, 'the snippet holds only text and highlight spans, never preview markup');
+      checkEqual(span ? span.textContent : '', nasty, 'the preview text is verbatim');
+      h.close();
+    }
   }
 
   // ── 7. hash-skipped repaints, row identity, focus restore ─────────────

@@ -69,7 +69,14 @@ Toggle it with the **folder icon next to the "+"** in the Chat panel header
   view simply keeps title/id filtering (graceful fallback). While a query
   is active, folders with no hits are hidden (their "no chats yet" copy
   would be false) and a single "No conversations match" line shows when
-  nothing matches anywhere.
+  nothing matches anywhere — but only once core has answered *this* query:
+  while its request is debounced or in flight, the same slot says
+  "Searching…" (title matches keep rendering), and a search that never
+  answers settles on the no-match line after a 4 s fallback. A hit lane is
+  credited to a query by **array identity** (core assigns a new array per
+  accepted response and keeps the previous one while a new query runs), so
+  a refinement that returns identical hits, a case-only change, and a
+  Classic → Folders switch made mid-search all show the right rows.
 - **Refresh without churn** — no second `EventSource`. The extension wraps
   core's exported `window.refreshSessionList` (pass-through) so core's own
   SSE-driven refreshes also refresh the folder view, plus a 30 s poll that
