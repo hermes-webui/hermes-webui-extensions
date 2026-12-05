@@ -721,9 +721,21 @@
     if (prof === seenProfile) return false;
     seenProfile = prof;
     if (hitsMeta.arr) hitsMeta = { arr: hitsMeta.arr, query: null };
+    // Review round 4: the switch re-asks core for the active query, so the
+    // answer window must re-open. Without it a query that settled more than
+    // the fallback ago reaches the switch with an expired window, and the
+    // slot claims "Message search hasn't responded." from ~0.3 s (also
+    // announced by the role=status region) while the new profile's search is
+    // still debounced or in flight. Same reset the input path does.
+    searchSince = Date.now();
+    if (searchPendingTimer) { clearTimeout(searchPendingTimer); searchPendingTimer = 0; }
     // repaint the moment the lane is stripped: there is no array
-    // replacement to wait for, and the poll is too slow to hide rows
-    try { state.lastHash = ''; refreshNow(); } catch (_) {}
+    // replacement to wait for, and the poll is too slow to hide rows.
+    // requestRefresh(0) reloads the list too — refreshNow alone repaints the
+    // cached sessions, so the previous profile's TITLE matches would linger
+    // in the new profile's tree until the content answer (or core's own
+    // 6-30 s background refresh if that search fails).
+    try { state.lastHash = ''; refreshNow(); requestRefresh(0); } catch (_) {}
     return true;
   }
   // Core does NOT re-run the content search on a profile switch (it clears
@@ -982,7 +994,7 @@
           // message lane is silent about the rest.
           setScrollEmpty(
             L('pf_no_title_matches', 'No title matches.'), false,
-            L('pf_search_no_response', "Message search didn't respond."));
+            L('pf_search_no_response', "Message search hasn't responded."));
         }
         if (focusCap) restoreFocusKey(focusCap);
         return;

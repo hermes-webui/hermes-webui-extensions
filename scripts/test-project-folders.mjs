@@ -586,10 +586,14 @@ async function main() {
         const fb = empty();
         check(!!fb && fb.textContent.includes('No title matches'),
           'fix 3+: after the fallback an unanswered query claims only the title filter');
-        check(!!fb && fb.textContent.includes("Message search didn't respond"),
+        check(!!fb && fb.textContent.includes("Message search hasn't responded"),
           'fix 3+: the fallback keeps a second line saying the message lane never answered');
         check(!!fb && !!fb.querySelector('.pf-empty-hint'),
           'fix 3+: the fallback hint uses the .pf-empty-hint style');
+        check(!!fb && fb.getAttribute('role') === 'status'
+          && fb.getAttribute('aria-live') === 'polite',
+          'a11y: the empty slot announces itself — pinned because dropping these ' +
+          'attributes was the one mutation the suite failed to catch (review round 4)');
       }
       h.close();
     }
@@ -770,6 +774,35 @@ async function main() {
       await tick(250);
       check(!!h.rowFor('s2'),
         '6f optional: a lane settled in Classic stays credited on entering Folders');
+      h.close();
+    }
+
+    // (e) review round 4, before-merge fix: a switch on a query that settled
+    //     LONGER ago than the answer fallback must re-open the answer window.
+    //     The old code reset the attribution but not searchSince, so the
+    //     expired window made the slot claim "Message search hasn't
+    //     responded." from ~0.3 s while the new profile's search was running.
+    {
+      const h = mk(); const { setHits, type, repaint, empty } = wire(h);
+      await boot(h);
+      await type('zephyrine');
+      setHits([{ session_id: 's1', match_preview: 'zephyrine glass' }]);
+      await tick(250);
+      checkEqual(h.rows().length, 1, '6f r4: hits settle before the switch');
+      await tick(4600);                                // past the 4 s fallback window
+      checkEqual(h.rows().length, 1, '6f r4: a settled lane survives the idle window');
+      h.setS({ activeProfile: 'profile-b' });
+      repaint();
+      await tick(300);
+      const em = empty();
+      check(!!em && em.textContent.includes('Searching'),
+        '6f r4: after a switch the slot is pending again, not the stale-window fallback copy');
+      check(!!em && !em.textContent.includes("hasn't responded"),
+        '6f r4: no false "hasn\'t responded" right after a profile switch');
+      checkEqual(h.rows().length, 0, '6f r4: the previous profile\'s rows stay hidden while pending');
+      setHits([{ session_id: 's3', match_preview: 'port zephyrine of profile b' }]);
+      await tick(250);
+      check(!!h.rowFor('s3'), '6f r4: the new profile\'s answer still lands');
       h.close();
     }
   }
