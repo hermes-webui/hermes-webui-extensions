@@ -1,0 +1,60 @@
+{
+  "id": "profile-buttons",
+  "name": "Profile Buttons",
+  "description": "Switch profiles and resume the last chat with one click. Supports all Hermes WebUI languages.",
+  "version": "1.5.14",
+  "author": "atosivanovai-creator",
+  "assets": {
+    "scripts": [
+      "assets/profile-buttons.js"
+    ],
+    "stylesheets": [
+      "assets/profile-buttons.css"
+    ]
+  },
+  "capabilities": [
+    "manifest-bundle"
+  ],
+  "lifecycle": {
+    "webui_restart_required": false,
+    "sidecar_start_required": false,
+    "native_host_start_required": false,
+    "native_host_autostart": "none"
+  },
+  "permissions": {
+    "webui_api": {
+      "read": [
+        "/api/profiles",
+        "sessions",
+        "session"
+      ],
+      "write": [
+        "/api/profile/switch",
+        "/api/session/draft",
+        "/api/session/new",
+        "/api/profile/create"
+      ]
+    },
+    "webui_navigation": true,
+    "dom": {
+      "owned": true,
+      "mutates_core_views": true
+    },
+    "storage": {
+      "owned": true,
+      "shared_webui_keys": []
+    },
+    "loopback_sidecar": false,
+    "native_host": false,
+    "filesystem": {
+      "arbitrary": false,
+      "serves_bundled_assets": true
+    },
+    "network_external": false
+  },
+  "screenshots": [
+    "screenshots/desktop.png",
+    "screenshots/mobile.png",
+    "screenshots/settings.png"
+  ]
+}
