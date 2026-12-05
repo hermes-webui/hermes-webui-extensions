@@ -1,7 +1,8 @@
 /* Scoped to the extension; the host flex layout gives up one compact row. */
 
 #hermes-profile-buttons {
-  display:flex; align-items:center; gap:10px; flex:0 0 auto;
+  display:flex; position:relative; align-items:center; gap:var(--hpb-gap); flex:0 0 auto;
+  --hpb-gap:10px; --hpb-gear-width:30px;
   --hpb-control-height:28px; min-height:calc(var(--hpb-control-height) + 6px);
   min-width:0; max-width:100%; box-sizing:border-box; margin:0 auto;
   padding:0 0 6px;
@@ -14,13 +15,25 @@
 #composerWrap:has(:is(.approval-card,.clarify-card,.queue-card).visible, .composer-terminal-panel:is(.is-open,.is-collapsed), .handoff-hint-container.is-visible) #hermes-profile-buttons { display:none; }
 #hermes-profile-buttons .hpb-list {
   display:flex; align-items:center; gap:5px; flex:1 1 auto;
-  min-width:0; overflow-x:scroll; overscroll-behavior-x:contain;
-  scrollbar-width:thin; scroll-padding-inline:6px;
+  min-width:0; overflow-x:auto; overscroll-behavior-x:contain;
+  scrollbar-width:none; scroll-padding-inline:6px;
   --hpb-fade-start:0px; --hpb-fade-end:0px;
   mask-image:linear-gradient(to right, transparent, #000 var(--hpb-fade-start), #000 calc(100% - var(--hpb-fade-end)), transparent);
 }
+#hermes-profile-buttons .hpb-list::-webkit-scrollbar { display:none; }
 #hermes-profile-buttons .hpb-more-start { --hpb-fade-start:9px; }
 #hermes-profile-buttons .hpb-more-end { --hpb-fade-end:9px; }
+#hermes-profile-buttons .hpb-scroll-track {
+  display:none; position:absolute; left:0; right:calc(var(--hpb-gap) + var(--hpb-gear-width));
+  bottom:0; height:6px; cursor:ew-resize; user-select:none;
+}
+@media (hover:hover) and (pointer:fine) {
+  #hermes-profile-buttons:hover .hpb-scroll-track:not([hidden]),
+  #hermes-profile-buttons .hpb-scroll-track.hpb-scroll-dragging:not([hidden]) { display:block; }
+}
+#hermes-profile-buttons .hpb-scroll-thumb {
+  position:absolute; top:1px; bottom:1px; border-radius:4px; background:var(--muted, #777);
+}
 #hermes-profile-buttons .hpb-button {
   display:inline-flex; flex:0 0 auto; align-items:center; justify-content:center;
   gap:6px; min-height:28px; padding:4px 10px; border:1px solid var(--border, #777);
@@ -56,8 +69,8 @@
 }
 #hpb-recovery[hidden] { display:none !important; }
 #hermes-profile-buttons .hpb-configure {
-  display:inline-flex; align-items:center; justify-content:center; flex:0 0 30px;
-  width:30px; height:28px; padding:0; border:1px solid transparent; border-radius:6px;
+  display:inline-flex; align-items:center; justify-content:center; flex:0 0 var(--hpb-gear-width);
+  width:var(--hpb-gear-width); height:28px; padding:0; border:1px solid transparent; border-radius:6px;
   background:transparent; color:var(--muted); font:18px var(--font-ui, system-ui); cursor:pointer;
 }
 #hermes-profile-buttons .hpb-configure:hover { background:var(--hover-bg, var(--bg)); color:var(--text); border-color:var(--border); }
@@ -98,9 +111,11 @@
 }
 #hpb-config-dialog [hidden] { display:none !important; }
 @media (max-width:767px), (pointer:coarse) {
-  #hermes-profile-buttons { --hpb-control-height:44px; gap:6px; padding-block:3px; }
+  #hermes-profile-buttons { --hpb-control-height:44px; --hpb-gap:6px; --hpb-gear-width:44px; padding-block:3px; }
   #hermes-profile-buttons .hpb-button { min-height:44px; min-width:44px; padding-inline:11px; }
-  #hermes-profile-buttons .hpb-configure { width:44px; height:44px; flex-basis:44px; }
+  #hermes-profile-buttons .hpb-configure { height:44px; }
+  #hermes-profile-buttons .hpb-scroll-track { height:3px; }
+  #hermes-profile-buttons .hpb-scroll-thumb { inset-block:0; }
   #hpb-config-dialog .hpb-choice, #hpb-config-dialog button { min-height:44px; }
   #hpb-config-dialog button[data-move] { min-width:44px; }
 }

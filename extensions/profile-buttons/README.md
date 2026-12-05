@@ -2,6 +2,8 @@
 
 Profile Buttons adds a configurable row above the chat input. Select a profile to reopen its last chat, or its most recent eligible WebUI chat if the saved one is unavailable. Use the gear to choose which buttons appear and move them up or down. Drag with a mouse or hold a pill for half a second on a touch screen before dragging. Tab enters the toolbar; use Left/Right, Home or End to move, and Enter or Space to activate a control. Supports all Hermes WebUI languages and follows the selected language without a reload.
 
+Hover an overflowing row to reveal its scroll thumb, or use the mouse wheel to scroll sideways. The thumb does not take up extra space, and the wheel returns to its normal behavior at the edges.
+
 ![Profile buttons above the chat input](screenshots/desktop.png)
 
 ![Profile button settings with move-up and move-down controls](screenshots/settings.png)
@@ -14,7 +16,9 @@ In Hermes WebUI, open **Settings → Extensions → Profile Buttons**, install, 
 
 The extension reads profile and session lists and uses WebUI’s existing controls to save drafts, switch profiles, and open or create chats. It rolls back failed chat loads if no newer navigation has taken over. If recovery fails, choose the original chat again from the sidebar once its profile is active, open another chat, or create a new chat. The composer stays locked until a chat is available. The gear menu can open WebUI’s native profile creation form; it does not create a profile on its own. WebUI retains control of the conversations list in every mode.
 
-Profile choices, ordering, and last chat IDs use extension-owned browser storage. There are no external requests, background services, sidecars, native hosts, or arbitrary filesystem access.
+Profile choices, ordering, and last chat IDs use extension-owned browser storage. A temporary load failure can open a fallback without replacing the remembered chat. There are no external requests, background services, sidecars, native hosts, or arbitrary filesystem access.
+
+The gallery capabilities `sessions` and `session` denote `/api/sessions` and `/api/session`. The API declaration also includes calls delegated to WebUI’s native chat, draft, and profile controls, not additional runtime manifest permissions.
 
 ## Compatibility
 

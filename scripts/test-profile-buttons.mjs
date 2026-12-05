@@ -40,9 +40,16 @@ async function fixture(t, options = {}) {
         calls.push(['profiles']);
         return options.isolated ? {profiles:[profiles[0]], single_profile_mode:true} : {profiles, single_profile_mode:false};
       }
+      if (url.startsWith('/api/session?')) {
+        const sid = new URL(url,w.location.href).searchParams.get('session_id');
+        const session = rows.find(row=>row.session_id===sid && row.profile===w.S.activeProfile);
+        if (!session || options.missing?.includes(sid)) throw Object.assign(Error('Not found'),{status:404});
+        return {session};
+      }
       assert.match(url, /^\/api\/sessions\?/);
-      if (url.includes('all_profiles=1')) return {all_profiles:true, sessions: rows};
-      return {all_profiles:false, active_profile:w.S.activeProfile, sessions: rows.filter(r=>r.profile===w.S.activeProfile)};
+      const listed = options.onlySaved ? rows.filter(row => row.session_id !== old.session_id) : rows;
+      if (url.includes('all_profiles=1')) return {all_profiles:true, sessions: listed};
+      return {all_profiles:false, active_profile:w.S.activeProfile, sessions: listed.filter(r=>r.profile===w.S.activeProfile)};
     },
     async switchToProfile(name) {
       assert.equal(w._profileSwitchOpeningExistingSession, true);
@@ -57,6 +64,7 @@ async function fixture(t, options = {}) {
       calls.push(['load', sid, Boolean(opts?.force)]);
       if (options.missing?.includes(sid)) return;
       w.S.session = rows.find(row=>row.session_id===sid);
+      if (options.messagesFail?.includes(sid)) return;
       if (w.S.session) onOpen?.(sid, w.S.session, {loaded:true, opts});
     },
     async newSession() {
@@ -101,6 +109,15 @@ test('replaces a saved chat which disappears after the list request', async t =>
   assert.deepEqual(f.calls.filter(c=>c[0]==='load'), [['load','alpha_old',false], ['load','alpha_recent',false]]);
 });
 
+test('a saved chat survives a message failure even after visiting a fallback and switching away', async t => {
+  const f = await fixture(t, {storage:{'lastSession:alpha':recent.session_id}, messagesFail:[recent.session_id]});
+  await f.click('alpha');
+  assert.equal(f.w.S.session, old);
+  assert.equal(f.values.get('lastSession:alpha'), recent.session_id);
+  await f.click('default');
+  assert.equal(f.values.get('lastSession:alpha'), recent.session_id);
+});
+
 test('restores profile, source transcript and error state when opened chat returns no session', async t => {
   const f = await fixture(t, {missing:['alpha_recent']});
   await f.click('alpha');
@@ -108,7 +125,7 @@ test('restores profile, source transcript and error state when opened chat retur
   assert.equal(f.w.S.session, main);
   assert.deepEqual(f.calls.slice(2), [
     ['switch','alpha'], ['load','alpha_recent',false], ['switch','default'],
-    ['load','main',true], ['toast','Could not open profile alpha. Active profile: default',0,'error'],
+    ['load','main',true], ['toast','Could not open profile alpha. Active profile: default',5000,'error'],
   ]);
   assert.equal(f.button('default').getAttribute('aria-pressed'),'true');
 });
@@ -128,6 +145,23 @@ test('a failed continuation belongs to the switch and reloads the source on roll
   assert.equal(f.w.S.session, main);
   assert.deepEqual(f.calls.filter(c=>c[0]==='load'), [['load','alpha_recent',false], ['load','alpha_old',true], ['load','main',true]]);
 });
+
+for (const [label, options, targetLoads] of [
+  ['messages fail', {messagesFail:[recent.session_id]}, [['load',recent.session_id,false]]],
+  ['continuation fails', {continuation:true, missing:[old.session_id]}, [['load',recent.session_id,false],['load',old.session_id,true]]],
+]) {
+  test(`a failed only saved chat rolls back when ${label}`, async t => {
+    const f = await fixture(t, {onlySaved:true, storage:{'lastSession:alpha':recent.session_id}, ...options});
+    await f.click('alpha');
+    assert.deepEqual(f.calls.filter(c=>['switch','load','new'].includes(c[0])), [
+      ['switch','alpha'], ...targetLoads, ['switch','default'], ['load','main',true],
+    ]);
+    assert.equal(f.w.S.activeProfile, 'default');
+    assert.equal(f.w.S.session, main);
+    assert.equal(Boolean(f.w.document.getElementById('composerBox').inert), false);
+    assert.equal(f.values.get('lastSession:alpha'), recent.session_id);
+  });
+}
 
 test('single-profile responses leave order, selection and other last-chat IDs intact', async t => {
   const storage = {profileOrder:['alpha','default'], selectedProfiles:['alpha','default'], 'lastSession:alpha':'alpha_old'};
