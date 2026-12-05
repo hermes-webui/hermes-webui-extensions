@@ -62,7 +62,14 @@ Toggle it with the **folder icon next to the "+"** in the Chat panel header
   input, including core's clear button and Escape (which set the value
   programmatically without an `input` event) and any boot/restore rewrite
   (re-synced on every data refresh). Folder filtering matches title and
-  session id; core's deep content search belongs to the classic list.
+  session id *and* adopts core's deep content search: sessions whose
+  transcripts match appear in their folders with the core's snippet
+  (`match_preview`) on a second line under the title, highlighted with
+  core's own matcher. On older cores without the content lane the folder
+  view simply keeps title/id filtering (graceful fallback). While a query
+  is active, folders with no hits are hidden (their "no chats yet" copy
+  would be false) and a single "No conversations match" line shows when
+  nothing matches anywhere.
 - **Refresh without churn** — no second `EventSource`. The extension wraps
   core's exported `window.refreshSessionList` (pass-through) so core's own
   SSE-driven refreshes also refresh the folder view, plus a 30 s poll that

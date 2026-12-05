@@ -113,6 +113,8 @@
     pf_hermes_md_missing: 'No HERMES.md exists in this workspace yet. Core\'s file API only edits existing files — create the file in the workspace first (for example via a project chat), then reopen this dialog.',
     pf_hermes_md_no_session: 'Open or create a chat in the project workspace first — core\'s file API works through a session in that workspace.',
     pf_empty_group: 'No chats in this project yet.',
+    pf_no_search_matches: 'No conversations match this search.',
+    pf_hit_in_text: 'match in text',
     pf_moved_to_project: 'Moved to project',
     pf_removed_from_project: 'Removed from project',
     pf_archived_note: 'Archived — archived chats live in the classic sidebar (turn folders off to see them)',
@@ -367,10 +369,16 @@
         '|' + (state.titleBusy[s.session_id] ? 1 : 0));
     }
     mix('m' + state.mode + '|' + (state.search || ''));
-    // local patch: core content-search hits must invalidate the render hash
+    // local patch: core content-search hits must invalidate the render
+    // hash — fingerprint the WHOLE hit list (ids + previews), not just
+    // count/first id, so preview-only and same-signature replacements repaint
     try {
       const ch = coreContentHits();
-      mix('h' + (ch ? ch.length : '') + (ch && ch[0] && ch[0].session_id || ''));
+      if (ch && ch.length) {
+        for (const x of ch) mix('h' + String(x && x.session_id || '') + '\u0001' + String(x && x.match_preview || ''));
+      } else {
+        mix('h');
+      }
     } catch (_) {}
     mix('c' + Object.keys(state.collapsed).filter(k => state.collapsed[k]).sort().join(','));
     mix('v' + Object.keys(state.visibleCounts).sort().map(k => k + ':' + state.visibleCounts[k]).join(','));
@@ -534,18 +542,12 @@
     // redraw the folder tree; hash guard keeps unchanged rounds free.
     try {
       const coreList = document.getElementById('sessionList');
-      let lastHitSig = '';
-      const hitSig = () => {
-        try {
-          const h = (typeof _contentSearchResults !== 'undefined' && Array.isArray(_contentSearchResults)) ? _contentSearchResults : [];
-          return h.length + ':' + (h[0] && h[0].session_id || '') + ':' + (h[h.length - 1] && h[h.length - 1].session_id || '');
-        } catch (_) { return ''; }
-      };
       if (coreList) {
         new MutationObserver(() => {
           if (state.mode !== 'folders') return;
-          const sig = hitSig();
-          if (sig !== lastHitSig) { lastHitSig = sig; requestRefresh(120); }
+          // re-stamp hit/query attribution on every hit-list change
+          // (the core assigns _contentSearchResults then repaints here)
+          if (restampHits()) requestRefresh(120);
         }).observe(coreList, { childList: true });
       }
     } catch (_) {}
@@ -602,6 +604,9 @@
     } catch (_) {}
     ensureToggle();
     if (state.mode === 'folders') {
+      // attribute whatever the core left in the hit lane to the query
+      // currently in the search box before the first folders-mode render
+      try { restampHits(); } catch (_) {}
       state.lastHash = '';
       refreshNow();
     }
@@ -614,12 +619,47 @@
   // (global lexical binding in static/sessions.js). Before this patch the
   // folder view filtered titles only, so the core's content lane was
   // invisible in folders mode (search looked "broken" — one title hit max).
-  function coreContentHits() {
+  //
+  // The core replaces the array only after its 350 ms debounce and a
+  // successful fetch (and clears it only when the query becomes empty), so
+  // between typing a new query and the fetch landing — or after a failed
+  // search — the array still belongs to the PREVIOUS query. We stamp the
+  // search input's value at the moment the array's fingerprint changes
+  // (#sessionList repaint) and only surface hits while that stamp still
+  // matches `state.search`.
+  let hitsMeta = { fp: '', query: '' };
+  function rawContentHits() {
     try {
       if (typeof _contentSearchResults === 'undefined') return null;
       if (!Array.isArray(_contentSearchResults)) return null;
       return _contentSearchResults;
     } catch (_) { return null; }
+  }
+  function hitsFingerprint(hits) {
+    if (!hits) return '';
+    let fp = String(hits.length) + '\u0000';
+    for (let i = 0; i < hits.length; i++) {
+      const x = hits[i] || {};
+      fp += String(x.session_id || '') + '\u0001' + String(x.match_preview || '') + '\u0002';
+    }
+    return fp;
+  }
+  // True when the hit array changed; re-attributes it to the query that is
+  // now in the search box (the same value the core just fetched for).
+  function restampHits() {
+    const fp = hitsFingerprint(rawContentHits());
+    if (fp === hitsMeta.fp) return false;
+    let q = '';
+    try { q = String((document.getElementById('sessionSearch') || {}).value || '').trim(); } catch (_) {}
+    hitsMeta = { fp, query: q };
+    return true;
+  }
+  function coreContentHits() {
+    const hits = rawContentHits();
+    if (!hits || !hits.length) return hits;
+    const q = String(state.search || '').trim();
+    if (!q || hitsMeta.query !== q) return null; // belongs to another query
+    return hits;
   }
 
   function contentHitFor(sid) {
@@ -776,7 +816,22 @@
         : L('pf_loading', 'Loading conversations…'));
       return;
     }
-    const groups = computeGroups();
+    let groups = computeGroups();
+
+    // While a query is active a zero-hit folder is misleading — its
+    // "No chats in this project yet." copy and "+ New chat here" row are
+    // false in that context — so hide zero-hit folders and say once, at
+    // the bottom, when nothing matches anywhere.
+    if (state.search) {
+      const hitGroups = [];
+      for (const g of groups) if (g.rows.length) hitGroups.push(g);
+      if (!hitGroups.length) {
+        setScrollEmpty(L('pf_no_search_matches', 'No conversations match this search.'));
+        if (focusCap) restoreFocusKey(focusCap);
+        return;
+      }
+      groups = hitGroups;
+    }
 
     if (!groups.length) {
       setScrollEmpty(L('pf_no_projects_hint', 'No conversations yet. Create a project or start a chat.'));
@@ -1080,10 +1135,12 @@
     const attDot = el('span', 'pf-dot pf-dot-att');
     attDot.style.display = 'none';
     title.appendChild(el('span', 'pf-row-label'));
-    // local patch: inline preview for core content-search hits
-    title.appendChild(el('span', 'pf-row-hit'));
     title.appendChild(liveDot);
     title.appendChild(attDot);
+    // local patch: snippet row for core content-search hits — a second line
+    // under the title (matches core's own .session-search-preview layout),
+    // NOT inline after the title where long text collapsed everything.
+    open.appendChild(el('span', 'pf-row-hit'));
     open.addEventListener('click', (e) => {
       e.stopPropagation();
       openSessionRow(s.session_id);
@@ -1126,7 +1183,7 @@
       }
     } catch (_) {}
 
-    const dom = { rowEl, open, title, label: title.querySelector('.pf-row-label'), hit: title.querySelector('.pf-row-hit'), liveDot, attDot, time, more };
+    const dom = { rowEl, open, title, label: title.querySelector('.pf-row-label'), hit: open.querySelector('.pf-row-hit'), liveDot, attDot, time, more };
     return dom;
   }
 
@@ -1151,14 +1208,26 @@
     if (active) dom.open.setAttribute('aria-current', 'page');
     else dom.open.removeAttribute('aria-current');
     dom.open.title = s.title || s.session_id;
-    // local patch: surface core content-search hits (snippet + tooltip)
+    // local patch: surface core content-search hits — the core's
+    // match_preview is plain whitespace-normalised text (no <<< >>>
+    // markers); render it unmodified, highlight the match with core's
+    // own helper when available, and keep the FULL preview in the tooltip.
     try {
       const hit = contentHitFor(s.session_id);
       if (hit) {
-        let prev = String(hit.match_preview || '');
-        prev = prev.replace(/[<>]{3}/g, '').replace(/\s+/g, ' ').trim();
-        if (prev.length > 110) prev = prev.slice(0, 110) + '…';
-        dom.hit.textContent = prev ? ('· ' + prev) : ('· ' + L('pf_hit_in_text', 'match in text'));
+        const prev = String(hit.match_preview || '').replace(/\s+/g, ' ').trim();
+        dom.hit.textContent = '';
+        if (prev) {
+          const hl = coreFn('_appendHighlightedText');
+          let marked = false;
+          if (hl) {
+            try { hl(dom.hit, prev, String(state.search || ''), 'session-search-hit session-search-hit-preview'); marked = true; }
+            catch (_) { marked = false; }
+          }
+          if (!marked) dom.hit.textContent = prev;
+        } else {
+          dom.hit.textContent = L('pf_hit_in_text', 'match in text');
+        }
         dom.hit.style.display = '';
         dom.open.title = prev ? ((s.title || s.session_id) + '\n' + prev) : dom.open.title;
       } else if (dom.hit) {

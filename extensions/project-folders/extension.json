@@ -2,7 +2,7 @@
   "id": "project-folders",
   "name": "Project Folders",
   "description": "Collapsible project folders for the chat sidebar. Client-side only: reads/writes core project bindings (/api/projects, /api/projects/bind), opens chats and creates sessions through core's own sidebar/new-session paths, regenerates titles via core, and edits HERMES.md via core's file API.",
-  "version": "2.0.1",
+  "version": "2.0.2",
   "author": "motolight",
   "min_webui_version": "0.52.515",
   "assets": {

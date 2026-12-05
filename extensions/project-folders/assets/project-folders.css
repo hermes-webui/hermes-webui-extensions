@@ -130,8 +130,9 @@ body.pf-mode-folders #sessionList { display: none !important; }
   flex: 1;
   min-width: 0;
   display: flex;
-  align-items: center;
-  gap: 6px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1px;
   border: none;
   background: transparent;
   color: var(--text2, var(--text, #ccc));
@@ -156,17 +157,26 @@ body.pf-mode-folders #sessionList { display: none !important; }
   align-items: center;
   gap: 6px;
 }
-/* local patch: inline snippet for core content-search hits */
+/* local patch: snippet line under the title for core content-search hits —
+   same two-line clamped preview shape as core's .session-search-preview, so
+   titles never collapse and the match stays visible (measured contrast
+   5.5:1 light / 8.3:1 dark; the old inline italic 10.5px variant failed). */
 .pf-row-hit {
-  flex: 0 1 auto;
   min-width: 0;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
-  opacity: .62;
-  font-size: .84em;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  font-size: 11px;
+  line-height: 1.35;
+  font-style: normal;
   font-weight: 400;
-  font-style: italic;
+  color: var(--muted, #888);
+  opacity: .9;
 }
+.pf-row.pf-active .pf-row-hit { color: var(--muted, #888); }
 .pf-row-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pf-row-time { flex-shrink: 0; font-size: 10.5px; color: var(--muted, #777); }
 .pf-row-more {

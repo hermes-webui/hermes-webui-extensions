@@ -326,7 +326,7 @@ async function main() {
     // (a global lexical binding in core's sessions.js) and repaints
     // #sessionList right after assigning them. The folder view must adopt
     // both signals, not just the title filter.
-    const sessions = [session('s1', { title: 'Quarterly report' }), session('s2', { title: 'Hardware invoices' })];
+    const sessions = [session('s1', { title: 'Quarterly report' }), session('s2', { title: 'Hardware invoices' }), session('s9', { title: 'Lunch plans' })];
     const h = makeHarness({
       projects: [], sessions,
       coreGlobals: 'var _contentSearchResults = (globalThis.__coreHits = globalThis.__coreHits || []);\n',
@@ -338,8 +338,13 @@ async function main() {
     await tick(180);
     checkEqual(h.d.querySelectorAll('#pf-folders .pf-row').length, 0,
       'a content-only query initially hides title-non-matching rows');
-    // core assigns the content lane, then repaints #sessionList
-    h.w.__coreHits.push({ session_id: 's1', match_preview: 'the <<<reconciliation>>> ledger closed' });
+    // core assigns the content lane, then repaints #sessionList — previews
+    // are the core's REAL format: plain whitespace-normalised text with `...`
+    // cut ends (api/routes.py trims to ~124 chars); there are no <<< >>>
+    // markers, so nothing may be stripped from them
+    h.w.__coreHits.push(
+      { session_id: 's1', match_preview: '...closed the reconciliation ledger for Q3' },
+      { session_id: 's2', match_preview: 'reboot failed right after >>> main <<< in the boot log' });
     const list = h.d.getElementById('sessionList');
     const marker = h.d.createTextNode('');
     list.appendChild(marker);
@@ -349,15 +354,123 @@ async function main() {
     check(!!hitRow, 'core content hit appears in the folder tree without a title match');
     const hitSpan = hitRow && hitRow.querySelector('.pf-row-hit');
     check(!!hitSpan && hitSpan.style.display !== 'none', 'content hit row shows the snippet element');
-    check(hitSpan && hitSpan.textContent.includes('reconciliation') && !hitSpan.textContent.includes('<<<'),
-      'snippet text comes from match_preview with highlight markers stripped');
-    check(!h.rowFor('s2'), 'non-matching sessions stay hidden');
+    check(hitSpan && hitSpan.textContent === '...closed the reconciliation ledger for Q3',
+      'snippet text is the core match_preview rendered unmodified');
+    check(hitRow && hitRow.querySelector('.pf-row-open').title.includes('...closed the reconciliation ledger for Q3'),
+      'tooltip carries the full preview');
+    const hitRow2 = h.rowFor('s2');
+    check(hitRow2 && hitRow2.querySelector('.pf-row-hit').textContent.includes('>>>'),
+      'python-style >>> in a real preview is NOT stripped as a fake marker');
+    check(!h.rowFor('s9'), 'sessions outside the content lane stay hidden');
     // lane emptied + repaint -> the content row goes away again
     h.w.__coreHits.length = 0;
     list.appendChild(marker);
     list.removeChild(marker);
     await tick(250);
     check(!h.rowFor('s1'), 'rows drop out when the content lane empties');
+    h.close();
+  }
+
+  // ── 6c. hits are tied to their query; the WHOLE hit list repaints ─────
+  // (review fixes 1+2: a count/first-id signature keeps stale rows, and the
+  // core keeps the previous query's `_contentSearchResults` until its own
+  // debounce+fetch lands — the folder tree must not adopt them under the
+  // new query.)
+  {
+    const sessions = [
+      session('s1', { title: 'Alpha one' }),
+      session('s2', { title: 'Beta two' }),
+      session('s3', { title: 'Gamma three' }),
+      session('sx', { title: 'Zeta unrelated' }),
+    ];
+    const h = makeHarness({
+      projects: [], sessions,
+      coreGlobals: 'var _contentSearchResults = (globalThis.__coreHits = globalThis.__coreHits || []);\n',
+    });
+    await boot(h);
+    const input = h.d.getElementById('sessionSearch');
+    const list = h.d.getElementById('sessionList');
+    const repaint = () => { const m = h.d.createTextNode(''); list.appendChild(m); list.removeChild(m); };
+    const setHits = (arr) => { h.w.__coreHits.length = 0; for (const x of arr) h.w.__coreHits.push(x); };
+    const snippet = (sid) => { const r = h.rowFor(sid); return r && r.querySelector('.pf-row-hit') && r.querySelector('.pf-row-hit').textContent; };
+
+    input.value = 'amberly';
+    input.dispatchEvent(new h.w.Event('input'));
+    await tick(180);
+    setHits([
+      { session_id: 's1', match_preview: 'the amberly bridge collapsed' },
+      { session_id: 's2', match_preview: 'amberly river' },
+      { session_id: 's3', match_preview: 'port amberly' },
+    ]);
+    repaint();
+    await tick(250);
+    checkEqual(h.rows().length, 3, 'all three content hits for the query render');
+
+    // query changes while the new search is still in flight: the previous
+    // query's lane must not be shown under the new query (core only clears
+    // on an empty query, so the array is stale-by-design here)
+    input.value = 'cobaltine';
+    input.dispatchEvent(new h.w.Event('input'));
+    await tick(180);
+    checkEqual(h.rows().length, 0, 'stale hits from the previous query are hidden mid-search');
+
+    // the new lane lands: same count, same first id, different middle and
+    // previews — a count+first-id signature would miss all of it
+    setHits([
+      { session_id: 's1', match_preview: 'cobaltine ore assay' },
+      { session_id: 'sx', match_preview: 'the cobaltine vault' },
+      { session_id: 's3', match_preview: 'cobaltine alloy tests' },
+    ]);
+    repaint();
+    await tick(250);
+    check(!!h.rowFor('sx'), 'same-count replacement shows the NEW middle session');
+    check(!h.rowFor('s2'), 'same-count replacement drops the session the new list lacks');
+    checkEqual(snippet('sx'), 'the cobaltine vault', 'repainted snippet belongs to the new hit list');
+    checkEqual(snippet('s1'), 'cobaltine ore assay', 'surviving row gets the NEW preview, not the stale one');
+
+    // preview-only change (identical session set): snippets must update
+    setHits([
+      { session_id: 's1', match_preview: 'cobaltine ore assay (revised)' },
+      { session_id: 'sx', match_preview: 'the cobaltine vault (sealed)' },
+      { session_id: 's3', match_preview: 'cobaltine alloy tests (passed)' },
+    ]);
+    repaint();
+    await tick(250);
+    checkEqual(snippet('s1'), 'cobaltine ore assay (revised)', 'preview-only change repaints');
+    h.close();
+  }
+
+  // ── 6d. zero-hit folders during a query: hidden, single no-match line ──
+  {
+    const projects = [{ project_id: 'p1', name: 'Alpha' }, { project_id: 'p2', name: 'Beta' }];
+    const sessions = [
+      session('s1', { title: 'Amberly bridge', project_id: 'p1' }),
+      session('s2', { title: 'Lunch plans', project_id: 'p2' }),
+    ];
+    const h = makeHarness({ projects, sessions });
+    await boot(h);
+    check(!!h.groupBody('p2'), 'without a query every folder renders');
+    const input = h.d.getElementById('sessionSearch');
+    input.value = 'amberly';
+    input.dispatchEvent(new h.w.Event('input'));
+    await tick(180);
+    await h.refresh();
+    check(!!h.groupBody('p1'), 'the matching folder stays');
+    check(!h.d.querySelector('#pf-folders .pf-group[data-key="p2"]'), 'zero-hit folders are hidden while a query is active');
+    const body1 = h.groupBody('p1');
+    check(body1 && !body1.textContent.includes('No chats in this project yet'),
+      'the false empty-folder copy never shows mid-query');
+    input.value = 'zzznomatch';
+    input.dispatchEvent(new h.w.Event('input'));
+    await tick(180);
+    await h.refresh();
+    const empty = h.d.querySelector('#pf-folders .pf-empty');
+    check(empty && empty.textContent.includes('No conversations match'), 'one no-match line when nothing matches anywhere');
+    input.value = '';
+    input.dispatchEvent(new h.w.Event('input'));
+    await tick(180);
+    await h.refresh();
+    check(!!h.groupBody('p2'), 'clearing the query restores every folder');
     h.close();
   }
 
