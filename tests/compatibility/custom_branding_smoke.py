@@ -24,6 +24,12 @@ from PIL import Image
 from playwright.sync_api import sync_playwright
 
 PASSWORD = "disposable-browser-test"
+CORE_SKINS = (
+    "default", "ares", "catppuccin", "charizard", "codex", "geist-contrast",
+    "github", "graphite", "hepburn", "mono", "neon", "neon-paint",
+    "neon-soft", "nous", "poseidon", "sienna", "sisyphus", "slate",
+    "terracotta", "verdigris", "zeus",
+)
 
 
 def configure(page):
@@ -80,8 +86,8 @@ def save_contrast_samples(page):
           return performance.now() - state.started >= transitionMs + 40 && state.stable >= 2;
         }""", timeout=1500, polling=50)
 
-    def measure(name):
-        return button.evaluate("""(button, name) => {
+    def measure(skin, mode, hovered):
+        return button.evaluate("""(button, state) => {
       const rgb = value => value.match(/[\\d.]+/g).slice(0, 3).map(Number);
       const luminance = value => value.map(channel => {
         channel /= 255;
@@ -89,21 +95,44 @@ def save_contrast_samples(page):
       }).reduce((sum, channel, index) => sum + channel * [.2126, .7152, .0722][index], 0);
       const style = getComputedStyle(button);
       const a = luminance(rgb(style.color)), b = luminance(rgb(style.backgroundColor));
-      return {theme: name, text: style.color, background: style.backgroundColor,
-        ratio: Number(((Math.max(a, b) + .05) / (Math.min(a, b) + .05)).toFixed(2))};
-    }""", name)
+      return {skin: state.skin, mode: state.mode, hovered: state.hovered,
+        text: style.color, background: style.backgroundColor,
+        ratio: (Math.max(a, b) + .05) / (Math.min(a, b) + .05)};
+    }""", {"skin": skin, "mode": mode, "hovered": hovered})
 
     samples = []
     try:
-        for dark, skin, name in (
-            (False, None, "default light"),
-            (True, None, "default dark"),
-            (False, "ares", "Ares light"),
-        ):
-            set_theme(dark, skin)
-            samples.append(measure(name))
+        for skin in CORE_SKINS:
+            for dark, mode in ((False, "light"), (True, "dark")):
+                set_theme(dark, None if skin == "default" else skin)
+                samples.append(measure(skin, mode, False))
+                button.hover()
+                page.wait_for_function("""() => {
+                  const state = window.__hwxContrastWait;
+                  const button = document.querySelector('.hwx-branding-btn--primary');
+                  if (!state || !button) return false;
+                  const style = getComputedStyle(button);
+                  const snapshot = style.color + '|' + style.backgroundColor;
+                  if (snapshot === state.snapshot) state.stable += 1;
+                  else { state.snapshot = snapshot; state.stable = 0; }
+                  return state.stable >= 2;
+                }""", timeout=1500, polling=50)
+                samples.append(measure(skin, mode, True))
+                page.mouse.move(0, 0)
+                page.wait_for_function("""() => {
+                  const state = window.__hwxContrastWait;
+                  const button = document.querySelector('.hwx-branding-btn--primary');
+                  if (!state || !button) return false;
+                  const style = getComputedStyle(button);
+                  const snapshot = style.color + '|' + style.backgroundColor;
+                  if (snapshot === state.snapshot) state.stable += 1;
+                  else { state.snapshot = snapshot; state.stable = 0; }
+                  return state.stable >= 2;
+                }""", timeout=1500, polling=50)
     finally:
         set_theme(original["dark"], original["skin"])
+    if len(samples) != len(CORE_SKINS) * 4:
+        raise AssertionError(f"expected {len(CORE_SKINS) * 4} contrast samples, got {len(samples)}")
     return samples
 
 

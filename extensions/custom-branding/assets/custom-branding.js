@@ -59,6 +59,7 @@
   let readEpoch = 0;
   let readError = false;
   let saveMessage = '';
+  let unknownWriteOutcome = false;
   let draft = null;
   let draftDirty = false;
   let previewURL = '';
@@ -86,7 +87,10 @@
       etag = response.headers.get('ETag');
       readError = false;
       ensureDraft();
-      if (saveMessage) saveMessage = 'Current shared settings refreshed. Your draft is kept; review it before saving.';
+      if (unknownWriteOutcome) {
+        saveMessage = 'Settings refreshed. Your earlier change may already be live. Your draft is kept; review it before saving.';
+        unknownWriteOutcome = false;
+      } else if (saveMessage) saveMessage = 'Current shared settings refreshed. Your draft is kept; review it before saving.';
     } catch (_) {
       if (epoch !== readEpoch) return;
       readError = true;
@@ -132,16 +136,15 @@
     if (reset && !window.confirm('Reset shared images and the branding-owned name? Personal browser images are retained. The page will reload.')) return;
     ++readEpoch;
     busy = true;
-    const operation = {controller: new AbortController(), cancelled: false};
+    const operation = {controller: new AbortController(), cancelled: false, imageSaved: false};
     activeWrite = operation;
     saveMessage = 'Saving…';
     rebuildPicker();
-    let imageSaved = false;
     try {
       if (!reset && pending.file) {
         await postShared(pending.file, true, operation);
         if (operation.cancelled) return;
-        imageSaved = true;
+        operation.imageSaved = true;
         draft.file = null;
         clearPreview();
         if (!etag || !management.can_manage) throw new Error('read required');
@@ -159,13 +162,15 @@
     } catch (error) {
       if (operation.cancelled) return;
       etag = null;
-      saveMessage = (imageSaved ? 'Image saved; the remaining changes could not be confirmed. ' : '') +
+      saveMessage = (operation.imageSaved ? 'Image saved; the remaining changes could not be confirmed. ' : '') +
         (error.message.startsWith('Changed elsewhere') ? error.message :
           'Save could not be confirmed. Refresh shared settings before trying again.');
     } finally {
-      if (activeWrite === operation) activeWrite = null;
-      busy = false;
-      rebuildPicker();
+      if (activeWrite === operation) {
+        activeWrite = null;
+        busy = false;
+        rebuildPicker();
+      }
     }
   }
   function clearPreview() {
@@ -364,8 +369,13 @@
   // ── picker popover ─────────────────────────────────────────────────────────
   function closePicker() {
     if (busy && activeWrite) {
-      activeWrite.cancelled = true;
-      activeWrite.controller.abort();
+      const operation = activeWrite;
+      operation.cancelled = true;
+      operation.controller.abort();
+      saveMessage = operation.imageSaved
+        ? 'Image saved. Closed before the other changes were confirmed; they may already be live.'
+        : 'Closed before the change was confirmed. It may already be live.';
+      unknownWriteOutcome = true;
       activeWrite = null;
       busy = false;
       etag = null;
@@ -574,8 +584,9 @@
     if (!window.confirm('Disable shared branding? The page will reload.')) return;
     if (draft) { draft.enabled = false; draftDirty = true; }
     busy = true; ++readEpoch;
-    const operation = {controller: new AbortController(), cancelled: false};
+    const operation = {controller: new AbortController(), cancelled: false, imageSaved: false};
     activeWrite = operation;
+    saveMessage = 'Saving…';
     rebuildPicker();
     try {
       await postShared({enabled: false}, false, operation);
@@ -586,9 +597,11 @@
         saveMessage = 'Save could not be confirmed. Refresh shared settings before trying again.';
       }
     } finally {
-      if (activeWrite === operation) activeWrite = null;
-      busy = false;
-      rebuildPicker();
+      if (activeWrite === operation) {
+        activeWrite = null;
+        busy = false;
+        rebuildPicker();
+      }
     }
   }
   function buildPickerBody() {

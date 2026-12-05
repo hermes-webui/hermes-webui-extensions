@@ -116,20 +116,23 @@
 .hwx-branding-btn--clear {
   color: var(--error, #e5534b);
 }
-.hwx-branding-btn--primary {
-  border-color: var(--accent-hover, var(--accent, #5b8def));
-  background: var(--accent-hover, var(--accent, #5b8def));
-  color: #fff;
+.hwx-branding-btn--primary,
+.hwx-branding-btn--primary:hover {
+  border-color: var(--text, #111);
+  background: var(--text, #111);
+  color: var(--bg, #fff);
   font-weight: 700;
   text-align: center;
 }
-.hwx-branding-btn--primary:hover {
-  border-color: var(--accent, #5b8def);
+.hwx-branding-btn--primary:hover:not(:disabled) {
+  box-shadow: 0 0 0 2px var(--accent, #5b8def);
 }
-:root.dark .hwx-branding-btn--primary {
-  border-color: var(--accent, #5b8def);
-  background: var(--accent, #5b8def);
-  color: var(--bg, #111);
+.hwx-branding-btn--primary:disabled,
+.hwx-branding-btn--primary:disabled:hover {
+  border-color: var(--border2, rgba(127, 127, 127, .25));
+  background: var(--code-bg, rgba(127, 127, 127, .1));
+  color: var(--muted, #888);
+  box-shadow: none;
 }
 .hwx-branding-destructive {
   border-top: 1px solid var(--border2, rgba(127, 127, 127, .22));

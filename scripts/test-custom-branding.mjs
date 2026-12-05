@@ -299,6 +299,63 @@ for (const closeBy of ['button','escape']) test(`closing by ${closeBy} ignores a
   assert.equal(requests.filter(r=>r.options.method==='POST').length,1);
   assert.equal(reloadAttempts.length,0);
 }));
+test('cancelled save outcome is disclosed after refresh and old cleanup cannot clear a newer write',()=>use({},async({w,open,requests,reloadAttempts,setReply})=>{
+  await open();
+  const pending=[];
+  setReply((url,options)=>{
+    if(options.method!=='POST')return {status:200,value:state,etag:'"fresh-etag"'};
+    return new Promise(resolve=>pending.push({url,options,resolve}));
+  });
+  button(w,'Save').click();await tick();
+  const first=pending[0];assert.ok(first);
+  const firstSignal=first.options.signal;
+  button(w,'Close').click();assert.equal(firstSignal.aborted,true);
+  await open();
+  assert.match(w.document.querySelector('.hwx-branding-save-status').textContent,/earlier change may already be live/);
+  button(w,'Save').click();await tick();
+  const second=pending[1];assert.ok(second);
+  first.resolve({status:200,value:state,etag:'"late-first"'});await tick();
+  assert.equal(button(w,'Save').disabled,true,'settling the cancelled write must not clear the new write busy state');
+  const secondSignal=second.options.signal;
+  button(w,'Close').click();assert.equal(secondSignal.aborted,true,'the active write must still be cancellable');
+  second.resolve({status:200,value:state,etag:'"late-second"'});await tick();
+  assert.equal(reloadAttempts.length,0,'a late result from the new cancelled write must not reload');
+  assert.equal(requests.filter(r=>r.options.method==='POST').length,2);
+}));
+test('cancel outcome remains visible when refresh fails, then updates on Retry',()=>use({},async({w,open,setReply})=>{
+  await open();let finish;
+  setReply((url,options)=>options.method==='POST'?new Promise(resolve=>{finish=resolve;}):Promise.reject(new Error('offline')));
+  button(w,'Save').click();await tick();button(w,'Close').click();
+  await open();
+  assert.match(w.document.querySelector('.hwx-branding-save-status').textContent,/Closed before the change was confirmed\. It may already be live\./);
+  assert.ok(button(w,'Retry'));
+  setReply((url,options)=>options.method==='POST'?new Promise(resolve=>{finish=resolve;}):({status:200,value:state,etag:'"fresh-etag"'}));
+  button(w,'Retry').click();await tick();
+  assert.equal(w.document.querySelector('.hwx-branding-save-status').textContent,'Settings refreshed. Your earlier change may already be live. Your draft is kept; review it before saving.');
+  finish({status:200,value:state,etag:'"late-etag"'});await tick();
+}));
+test('closing after image confirmation explains the partial unknown outcome',()=>use({},async({w,open,requests,setReply})=>{
+  await open();
+  const input=w.document.querySelector('[data-shared-image]');
+  Object.defineProperty(input,'files',{value:[new w.File(['png'],'shared.png',{type:'image/png'})]});
+  input.dispatchEvent(new w.Event('change'));
+  let finishMetadata,finishRefresh;
+  setReply((url,options)=>{
+    if(options.method!=='POST')return new Promise(resolve=>{finishRefresh=resolve;});
+    if(String(url).endsWith('/image'))return {status:200,value:state,etag:'"image-etag"'};
+    return new Promise(resolve=>{finishMetadata=resolve;});
+  });
+  button(w,'Save').click();await tick();await tick();
+  assert.equal(requests.filter(r=>r.options.method==='POST'&&r.url.endsWith('/image')).length,1);
+  assert.equal(typeof finishMetadata,'function');
+  button(w,'Close').click();
+  await open();
+  assert.match(w.document.querySelector('.hwx-branding-save-status').textContent,/Image saved\. Closed before the other changes were confirmed; they may already be live\./);
+  finishRefresh({status:200,value:state,etag:'"fresh-etag"'});await tick();
+  assert.equal(w.document.querySelector('.hwx-branding-save-status').textContent,'Settings refreshed. Your earlier change may already be live. Your draft is kept; review it before saving.');
+  finishMetadata({status:200,value:state,etag:'"late-etag"'});await tick();
+  assert.equal(w.document.querySelector('.hwx-branding-picker')!==null,true);
+}));
 for (const closeBy of ['button','escape']) test(`closing by ${closeBy} never reloads after a valid late metadata response`,()=>use({},async({w,open,requests,reloadAttempts,setReply})=>{
   await open();
   let signal, finish;
@@ -349,6 +406,16 @@ test('provider unavailable still permits explicit disable and reset',()=>use({va
   let confirmation='';w.confirm=message=>{confirmation=message;return true;};
   button(w,'Disable sharing').click();await tick();assert.match(confirmation,/page will reload/i);
   assert.deepEqual(JSON.parse(requests.find(r=>r.options.method==='POST').options.body),{enabled:false});
+}));
+test('Disable reports Saving while pending and an uncertain result after close',()=>use({value:{...state,provider_available:false,can_upload:false}},async({w,open,setReply})=>{
+  await open();let finish;
+  setReply((url,options)=>options.method==='POST'?new Promise(resolve=>{finish=resolve;}):({status:200,value:state,etag:'"fresh-etag"'}));
+  button(w,'Disable sharing').click();await tick();
+  assert.equal(w.document.querySelector('.hwx-branding-save-status').textContent,'Saving…');
+  button(w,'Close').click();await open();
+  assert.match(w.document.querySelector('.hwx-branding-save-status').textContent,/earlier change may already be live/);
+  finish({status:200,value:state,etag:'"late-etag"'});await tick();
+  assert.doesNotMatch(w.document.querySelector('.hwx-branding-save-status').textContent,/Saving…/);
 }));
 test('personal disclosure uses plain text without a missing disclosure marker',()=>use({},async({w,open})=>{
   await open();assert.equal(w.document.querySelector('details'),null);
