@@ -32,6 +32,8 @@
       profileTip: "Switch to profile {name}",
       dragTip: "Drag to reorder",
       refreshError: "Could not refresh the profile list",
+      longWait: "Still opening the chat for profile {name}… Choose another conversation or start a new chat.",
+      composerPaused: "The message box is paused until a chat loads safely.",
     },
     it: {
       navLabel: "Profili Hermes",
@@ -59,6 +61,8 @@
       profileTip: "Passa al profilo {name}",
       dragTip: "Trascina per riordinare",
       refreshError: "Impossibile aggiornare l’elenco dei profili",
+      longWait: "La chat del profilo {name} si sta ancora aprendo… Scegli un’altra conversazione o avvia una nuova chat.",
+      composerPaused: "La casella dei messaggi è sospesa finché una chat non viene caricata in sicurezza.",
     },
     ja: {
       navLabel: "Hermes のプロフィール",
@@ -86,6 +90,8 @@
       profileTip: "プロフィール {name} に切り替え",
       dragTip: "ドラッグして並べ替え",
       refreshError: "プロフィール一覧を更新できませんでした",
+      longWait: "プロフィール {name} のチャットを引き続き開いています… 別の会話を選ぶか、新しいチャットを開始してください。",
+      composerPaused: "チャットが安全に読み込まれるまで、メッセージ入力は一時停止しています。",
     },
     ru: {
       navLabel: "Профили Hermes",
@@ -113,6 +119,8 @@
       profileTip: "Переключить на профиль {name}",
       dragTip: "Перетащите мышью, чтобы изменить порядок",
       refreshError: "Не удалось обновить список профилей",
+      longWait: "Чат профиля {name} всё ещё открывается… Выберите другой разговор или начните новый чат.",
+      composerPaused: "Ввод приостановлен до безопасной загрузки чата.",
     },
     es: {
       navLabel: "Perfiles de Hermes",
@@ -140,6 +148,8 @@
       profileTip: "Cambiar al perfil {name}",
       dragTip: "Arrastra para reordenar",
       refreshError: "No se pudo actualizar la lista de perfiles",
+      longWait: "La apertura del chat del perfil {name} continúa… Elige otra conversación o inicia un chat nuevo.",
+      composerPaused: "La entrada de mensajes está en pausa hasta que un chat se cargue de forma segura.",
     },
     de: {
       navLabel: "Hermes-Profile",
@@ -167,6 +177,8 @@
       profileTip: "Zu Profil {name} wechseln",
       dragTip: "Zum Umsortieren ziehen",
       refreshError: "Die Profilliste konnte nicht aktualisiert werden",
+      longWait: "Der Chat für Profil {name} wird noch geöffnet… Wähle eine andere Unterhaltung oder starte einen neuen Chat.",
+      composerPaused: "Die Nachrichteneingabe bleibt pausiert, bis ein Chat sicher geladen ist.",
     },
     zh: {
       navLabel: "Hermes 个人配置",
@@ -194,6 +206,8 @@
       profileTip: "切换到个人配置 {name}",
       dragTip: "拖动以调整顺序",
       refreshError: "无法刷新个人配置列表",
+      longWait: "仍在打开个人配置 {name} 的聊天… 请选择其他会话或开始新聊天。",
+      composerPaused: "在聊天安全加载之前，消息输入将暂停。",
     },
     'zh-Hant': {
       navLabel: "Hermes 設定檔",
@@ -221,6 +235,8 @@
       profileTip: "切換至設定檔 {name}",
       dragTip: "拖曳以調整順序",
       refreshError: "無法重新整理設定檔清單",
+      longWait: "仍在開啟設定檔 {name} 的聊天… 請選擇其他對話或開始新聊天。",
+      composerPaused: "在聊天安全載入之前，訊息輸入將暫停。",
     },
     pt: {
       navLabel: "Perfis do Hermes",
@@ -248,6 +264,8 @@
       profileTip: "Alternar para o perfil {name}",
       dragTip: "Arraste para reordenar",
       refreshError: "Não foi possível atualizar a lista de perfis",
+      longWait: "A conversa do perfil {name} ainda está abrindo… Escolha outra conversa ou inicie um novo chat.",
+      composerPaused: "A entrada de mensagens fica pausada até que uma conversa seja carregada com segurança.",
     },
     ko: {
       navLabel: "Hermes 프로필",
@@ -275,6 +293,8 @@
       profileTip: "{name} 프로필로 전환",
       dragTip: "드래그하여 순서 변경",
       refreshError: "프로필 목록을 새로 고치지 못했습니다",
+      longWait: "{name} 프로필의 채팅을 여는 중입니다… 다른 대화를 선택하거나 새 채팅을 시작하세요.",
+      composerPaused: "채팅을 안전하게 불러올 때까지 메시지 입력이 일시 중지됩니다.",
     },
     fr: {
       navLabel: "Profils Hermes",
@@ -302,6 +322,8 @@
       profileTip: "Passer au profil {name}",
       dragTip: "Faire glisser pour réorganiser",
       refreshError: "Impossible d’actualiser la liste des profils",
+      longWait: "La discussion du profil {name} est toujours en cours d’ouverture… Choisissez une autre conversation ou démarrez une nouvelle discussion.",
+      composerPaused: "La saisie est suspendue jusqu’au chargement sûr d’une discussion.",
     },
     cs: {
       navLabel: "Profily Hermes",
@@ -329,6 +351,8 @@
       profileTip: "Přepnout na profil {name}",
       dragTip: "Přetažením změníte pořadí",
       refreshError: "Seznam profilů se nepodařilo obnovit",
+      longWait: "Chat profilu {name} se stále otevírá… Vyberte jinou konverzaci nebo začněte nový chat.",
+      composerPaused: "Zadávání zpráv je pozastaveno, dokud se chat bezpečně nenačte.",
     },
     tr: {
       navLabel: "Hermes profilleri",
@@ -356,6 +380,8 @@
       profileTip: "{name} profiline geç",
       dragTip: "Sırayı değiştirmek için sürükleyin",
       refreshError: "Profil listesi yenilenemedi",
+      longWait: "{name} profilinin sohbeti hâlâ açılıyor… Başka bir konuşma seçin veya yeni bir sohbet başlatın.",
+      composerPaused: "Bir sohbet güvenle yüklenene kadar mesaj girişi duraklatılır.",
     },
     pl: {
       navLabel: "Profile Hermesa",
@@ -383,6 +409,8 @@
       profileTip: "Przełącz na profil {name}",
       dragTip: "Przeciągnij, aby zmienić kolejność",
       refreshError: "Nie udało się odświeżyć listy profili",
+      longWait: "Czat profilu {name} nadal się otwiera… Wybierz inną rozmowę lub rozpocznij nowy czat.",
+      composerPaused: "Wprowadzanie wiadomości jest wstrzymane do bezpiecznego załadowania czatu.",
     },
     vi: {
       navLabel: "Hồ sơ Hermes",
@@ -410,6 +438,8 @@
       profileTip: "Chuyển sang hồ sơ {name}",
       dragTip: "Kéo để đổi thứ tự",
       refreshError: "Không thể làm mới danh sách hồ sơ",
+      longWait: "Vẫn đang mở cuộc trò chuyện của hồ sơ {name}… Chọn cuộc trò chuyện khác hoặc bắt đầu cuộc trò chuyện mới.",
+      composerPaused: "Ô nhập tin nhắn tạm dừng cho đến khi cuộc trò chuyện được tải an toàn.",
     },
   };
 
@@ -449,7 +479,8 @@
     const index = EDITOR_KEYS.indexOf(key);
     const value = index < 0 ? (COPY[locale][key] ?? COPY.en[key]) : EDITOR_COPY[locale][index];
     const message = name === undefined ? value : value.replace('{name}', () => name);
-    return actual === undefined ? message : `${message} ${text('active', actual)}`;
+    const result = actual === undefined ? message : `${message} ${text('active', actual)}`;
+    return key === 'recoveryNeeded' || key === 'rollbackFailed' ? `${result} ${COPY[locale].composerPaused}` : result;
   }
 
   function init() {
@@ -463,6 +494,7 @@
     nav.setAttribute('role', 'toolbar');
     const list = document.createElement('div');
     list.className = 'hpb-list';
+    list.tabIndex = -1;
 
     const extension = window.hermesExt?.register?.('profile-buttons');
     const storage = extension?.settings?.storageOwned ? extension.storage : null;
@@ -507,6 +539,10 @@
     let lastFetch = 0;
     let loading = null;
     let pending = '';
+    let transition = null;
+    let profileChange = null;
+    let handoffTarget = '';
+    let waitStartedAt = 0;
     let renderedKey = '';
     let lastActive = '';
     let toolbarFocus = null;
@@ -1026,6 +1062,14 @@
       return !!pending || handoff || nativeBusy();
     }
 
+    function longWait() {
+      return !!(pending || handoff) && Date.now() - waitStartedAt >= 5000;
+    }
+
+    function canLeaveWait() {
+      return longWait() && !creatingSession() && !nativeBusy();
+    }
+
     const sessionStorageKey = name => `lastSession:${name}`;
     const fallbackKey = name => `temporaryFallback:${name}`;
     const savedSession = name => recentSessionInTab.get(name) ?? storage?.get(sessionStorageKey(name), null);
@@ -1076,6 +1120,7 @@
       _rememberNewChatDraftSession = function (session, ...args) {
         const result = rememberNativeNewChat.call(this, session, ...args);
         if (session === currentSession() && !loadingSession() && !usableSession(session)) {
+          if (transition?.creation === _newSessionInFlight) transition.acceptCreation();
           const creation = watchNativeCreate();
           if (creation) creation.created = {session, generation: loadGeneration()};
         }
@@ -1120,12 +1165,21 @@
     function syncComposerSafety() {
       const session = currentSession();
       const active = activeProfile();
+      if (transition?.superseded()) transition.abandon();
       watchNativeCreate();
+      if ((pending || handoff) && handoffTimer === null) handoffTimer = setTimeout(() => {
+        handoffTimer = null;
+        sync();
+      }, 50);
+      if (!pending && !handoff && handoffTimer !== null) {
+        clearTimeout(handoffTimer);
+        handoffTimer = null;
+      }
       // A newer native load may finish (or fail) after our promise returns.
       // There is no failure hook. Check only during this handoff, and accept
       // readiness exclusively from a matching loaded/create receipt.
       if (handoff && !pending) {
-        if (loadingSession() || creatingSession() || nativeBusy() || watchedCreate) {
+        if (loadingSession() || creatingSession() || nativeBusy() || watchedCreate || profileChange) {
           if (handoffTimer === null) handoffTimer = setTimeout(() => {
             handoffTimer = null;
             sync();
@@ -1136,6 +1190,8 @@
           handoffTimer = null;
           if (isReady(session) && ownsSession(session, active) && !failedChat) draftOwner = null;
           else failedChat ||= {};
+          handoffTarget = '';
+          if (!failedChat) setText(status, 'active', active);
         }
       }
       const mismatch = session?.session_id && validName(active) && !ownsSession(session, active);
@@ -1154,8 +1210,9 @@
       const showRecovery = Boolean(failedChat || (composerLocked && mismatch && !pending && !handoff));
       composer.classList.toggle('hpb-composer-pending', Boolean((pending || handoff) && !showRecovery));
       composer.classList.toggle('hpb-composer-locked', showRecovery);
-      recovery.hidden = !showRecovery;
+      recovery.hidden = !showRecovery && !longWait();
       if (showRecovery) setRecoveryText(recovery, active);
+      else if (longWait()) setText(recovery, 'longWait', pending || active);
       else if (recovery.textContent) setText(recovery);
     }
 
@@ -1202,6 +1259,12 @@
       // The native cross-profile retry uses force + skipProfileResolve. Normal
       // background refreshes should not count as the user visiting a chat.
       const opts = event.opts || {};
+      if (event.preload && transition && !opts.profileButtonsOwnedLoad) {
+        transition.abandon();
+        // The pre-open hook runs before core increments its generation.
+        // Sync after that synchronous claim, not before the load starts.
+        queueMicrotask(sync);
+      }
       if (event.preload && event.opts && failedChat && !busy() && !loadingSession() && !creatingSession() &&
           !opts.profileButtonsOwnedLoad && !opts.externalRefreshReason) {
         // Recovery follows the actual mounted chat, including a later failed
@@ -1215,7 +1278,7 @@
           // Restore through WebUI's own helper without preserving that input.
           // The supported native restore replaces the pendingFiles array only
           // when it applies a draft; suppression is not a successful receipt.
-          if (draftOwner !== null && draftOwner !== sid && (opts.force || opts.preserveActiveInput || opts.externalRefreshReason)) {
+          if (draftOwner !== null && draftOwner !== sid) {
             const previousFiles = S.pendingFiles;
             if (typeof _restoreComposerDraft === 'function') _restoreComposerDraft(session.composer_draft || null, sid);
             if (S.pendingFiles === previousFiles) {
@@ -1314,40 +1377,68 @@
     }
 
     async function choose(name) {
-      if (busy() || name === activeProfile() || typeof switchToProfile !== 'function' ||
-          loadingSession() || creatingSession()) return;
+      const interrupt = canLeaveWait();
+      if ((!interrupt && (busy() || loadingSession() || creatingSession())) ||
+          name === activeProfile() || typeof switchToProfile !== 'function') return;
+      if (interrupt) transition?.abandon();
+      const displacedLoad = interrupt ? loadGeneration() : null;
       const from = activeProfile();
       const source = currentSession();
       const sourceSid = source?.session_id;
       let expectedLoad = loadGeneration();
       let expectedSwitch = switchGeneration();
       let lastMounted = source;
-      const replaced = () => loadGeneration() !== expectedLoad || switchGeneration() !== expectedSwitch ||
-        creatingSession() || loadingSession() || nativeBusy();
+      const operation = {creation: null, calling: false};
+      operation.acceptCreation = () => {
+        if (loadGeneration() === nextGeneration(expectedLoad)) expectedLoad = nextGeneration(expectedLoad);
+      };
+      operation.superseded = () => !operation.calling && (loadGeneration() !== expectedLoad || switchGeneration() !== expectedSwitch ||
+        (creatingSession() && _newSessionInFlight !== operation.creation));
+      const replaced = () => transition !== operation || loadGeneration() !== expectedLoad || switchGeneration() !== expectedSwitch ||
+        creatingSession() || (loadingSession() && loadGeneration() !== displacedLoad) || nativeBusy();
       const atSource = () => currentSession()?.session_id === sourceSid;
       const atOwnedSession = () => currentSession() === lastMounted;
-      const abandoned = () => { handoff = true; setText(status); };
+      const abandoned = operation.abandon = () => {
+        if (transition !== operation) return;
+        transition = null;
+        pending = '';
+        handoff = true;
+        handoffTarget = activeProfile();
+        setText(status, 'switching', handoffTarget);
+        queueMicrotask(sync);
+      };
       const changeProfile = async profile => {
-        const request = switchForExistingChat(profile);
-        expectedSwitch = nextGeneration(expectedSwitch);
-        const changed = await request;
-        if (creatingSession() && switchGeneration() === expectedSwitch) {
-          // A native New Chat may still be waiting for its own server response.
-          try { await _newSessionInFlight; } catch (_) { /* No newer chat to preserve. */ }
-        }
-        if (changed === true && switchGeneration() === expectedSwitch && !nativeBusy() &&
-            loadGeneration() !== expectedLoad && !loadingSession() && !atOwnedSession()) {
-          const newer = currentSession();
-          if (newer?.session_id && validName(sessionProfile(newer)) && !ownsSession(newer, activeProfile())) {
-            // The late response also set the browser's profile cookie. Restore
-            // the newer chat's profile through the native switch, not by
-            // relabeling the UI or loading the stale source conversation.
-            const repair = switchForExistingChat(sessionProfile(newer));
-            expectedSwitch = nextGeneration(expectedSwitch);
-            await repair;
+        const flight = profileChange = {};
+        try {
+          const request = switchForExistingChat(profile);
+          expectedSwitch = nextGeneration(expectedSwitch);
+          const changed = await request;
+          if (creatingSession() && switchGeneration() === expectedSwitch) {
+            // A native New Chat may still be waiting for its own server response.
+            try { await _newSessionInFlight; } catch (_) { /* No newer chat to preserve. */ }
+          }
+          if (changed === true && switchGeneration() === expectedSwitch && !nativeBusy() &&
+              loadGeneration() !== expectedLoad && !loadingSession() && !atOwnedSession()) {
+            const newer = currentSession();
+            if (newer?.session_id && validName(sessionProfile(newer)) && !ownsSession(newer, activeProfile())) {
+              // The late response also set the browser's profile cookie. Restore
+              // the newer chat's profile through the native switch, not by
+              // relabeling the UI or loading the stale source conversation.
+              const repair = switchForExistingChat(sessionProfile(newer));
+              expectedSwitch = nextGeneration(expectedSwitch);
+              await repair;
+            }
+          }
+          return changed;
+        } finally {
+          // A late rollback can briefly finish under the old cookie before
+          // repairing the newer chat's profile. Keep that handoff protected
+          // across both native calls, but never wait here for transcript IO.
+          if (profileChange === flight) {
+            profileChange = null;
+            sync();
           }
         }
-        return changed;
       };
       const loadOwned = async (sid, profile, force = false) => {
         if (replaced() || !atOwnedSession() || activeProfile() !== profile) return null;
@@ -1357,12 +1448,16 @@
           // Keep the host's session loader, but drive at most one continuation
           // ourselves. The host's nested retry skips its preload hook, so an
           // unexplained generation bump cannot safely be adopted after await.
-          const opening = loadSession(sid, {force, skipProfileResolve: true,
-            skipLineageResolve: true, skipContinuationResolve: true, profileButtonsOwnedLoad: receipt});
-          if (loadGeneration() === nextGeneration(expectedLoad)) expectedLoad = nextGeneration(expectedLoad);
+          let opening;
+          operation.calling = true;
+          try {
+            opening = loadSession(sid, {force, skipProfileResolve: true,
+              skipLineageResolve: true, skipContinuationResolve: true, profileButtonsOwnedLoad: receipt});
+            if (loadGeneration() === nextGeneration(expectedLoad)) expectedLoad = nextGeneration(expectedLoad);
+          } finally { operation.calling = false; }
           await opening;
         } catch (_) { /* Some WebUI versions return instead of throwing on HTTP errors. */ }
-        finally { ownedLoad = null; }
+        finally { if (ownedLoad === receipt) ownedLoad = null; }
         if (replaced() || activeProfile() !== profile) return null;
         const session = currentSession();
         if (session !== previous && session?.session_id !== sid) return null;
@@ -1378,6 +1473,9 @@
         return validSessionId(continuation) && continuation !== sid
           ? await loadOwned(continuation, name, true) : true;
       };
+      transition = operation;
+      handoffTarget = '';
+      waitStartedAt = Date.now();
       pending = name;
       pendingFrom = from;
       if (!failedChat && !handoff) ready = {session: source, generation: expectedLoad};
@@ -1449,7 +1547,9 @@
           // Only a successful list may establish that no usable chat exists.
           if (typeof newSession !== 'function') throw NAVIGATION_FAILED;
           const workspaceVisible = typeof _workspacePanelMode !== 'undefined' && _workspacePanelMode !== 'closed';
-          await newSession(false, {awaitWorkspaceLoad: workspaceVisible, worktree: false});
+          const opening = newSession(false, {awaitWorkspaceLoad: workspaceVisible, worktree: false});
+          operation.creation = typeof _newSessionInFlight !== 'undefined' ? _newSessionInFlight : null;
+          await opening;
           if (!atSource() && ownsSession(currentSession(), name) && loadGeneration() === nextGeneration(expectedLoad)) {
             expectedLoad = nextGeneration(expectedLoad);
           }
@@ -1494,6 +1594,10 @@
           }
         }
       } finally {
+        // An obsolete Promise may finish during a third transition. It owns
+        // neither the current pending state nor the current draft/recovery.
+        if (transition !== operation) return;
+        transition = null;
         const session = currentSession();
         if (!handoff && !failedChat && !loadingSession() && ownsSession(session, activeProfile())) {
           draftOwner = null;
@@ -1634,8 +1738,8 @@
       for (const button of list.children) {
         const selected = button.dataset.profile === pressed;
         button.setAttribute('aria-pressed', String(selected));
-        button.disabled = switching || typeof switchToProfile !== 'function';
-        button.classList.toggle('hpb-pending', button.dataset.profile === pending);
+        button.disabled = (switching && !canLeaveWait()) || typeof switchToProfile !== 'function';
+        button.classList.toggle('hpb-pending', button.dataset.profile === (pending || (handoff && active) || handoffTarget));
       }
       const tabStop = syncToolbar();
       if (restoreFocus && tabStop && document.activeElement === document.body && nav.getClientRects().length) {

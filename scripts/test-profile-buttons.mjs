@@ -14,7 +14,7 @@ const archived = chat('archived', 'alpha', 30, {archived: true});
 
 async function fixture(t, options = {}) {
   const dom = new JSDOM(`<!DOCTYPE html><html lang="en"><body><div id="profileChipLabel">default</div>
-    <div id="composerWrap"><div class="composer-flyout"></div><div id="composerBox"><textarea id="msg"></textarea></div></div></body></html>`,
+    <div id="composerWrap"><div class="composer-flyout"></div><div id="composerBox"><textarea id="msg"></textarea></div></div><button id="btnNewChat" aria-busy="false"></button></body></html>`,
   {runScripts: 'outside-only', url: 'https://local.invalid/'});
   t.after(() => dom.window.close());
   const w = dom.window;
@@ -31,6 +31,7 @@ async function fixture(t, options = {}) {
     registerHermesSessionOpenHandler: handler => { onOpen = handler; },
     S: {activeProfile:'default', session:main, messages:['example'], pendingFiles:[]},
     _profileSwitchOpeningExistingSession:false, _profileSwitchGeneration:0, _loadSessionGeneration:0,
+    _loadingSessionId:null, _newSessionInFlight:null, _rememberNewChatDraftSession() {},
     hermesExt: {register: () => ({settings:{storageOwned:true}, storage:{
       get: (k, fallback) => values.has(k) ? values.get(k) : fallback,
       set: (k,v) => { values.set(k,v); return true; },
@@ -60,20 +61,39 @@ async function fixture(t, options = {}) {
       byId('profileChipLabel').textContent = name;
       return true;
     },
-    async loadSession(sid, opts) {
-      w._loadSessionGeneration++;
-      calls.push(['load', sid, Boolean(opts?.force)]);
-      if (options.missing?.includes(sid)) return;
-      w.S.session = rows.find(row=>row.session_id===sid);
-      if (options.waitForLoad && sid === recent.session_id) await options.waitForLoad;
-      if (options.messagesFail?.includes(sid)) return;
-      if (w.S.session) onOpen?.(sid, w.S.session, {loaded:true, opts});
+    async loadSession(sid, opts={}) {
+      onOpen?.(sid, null, {preload:true, opts});
+      const generation = ++w._loadSessionGeneration;
+      w._loadingSessionId = sid;
+      calls.push(['load', sid, Boolean(opts.force)]);
+      try {
+        if (options.missing?.includes(sid)) return;
+        w.S.session = rows.find(row=>row.session_id===sid);
+        if (options.waitForLoad && sid === recent.session_id) await options.waitForLoad;
+        if (options.waitForLoads?.[sid]) await options.waitForLoads[sid];
+        if (generation !== w._loadSessionGeneration || options.messagesFail?.includes(sid)) return;
+        if (w.S.session) {
+          w._restoreComposerDraft(w.S.session.composer_draft || null, sid);
+          onOpen?.(sid, w.S.session, {loaded:true, opts});
+        }
+      } finally { if (generation === w._loadSessionGeneration) w._loadingSessionId = null; }
     },
     async newSession() {
-      calls.push(['new']);
-      if (options.newFails) throw Error('failed');
-      w.S.session = chat('new', w.S.activeProfile, 100, {message_count:0});
-      w._loadSessionGeneration++;
+      if (w._newSessionInFlight) return w._newSessionInFlight;
+      byId('btnNewChat').setAttribute('aria-busy','true');
+      w._newSessionInFlight = (async () => {
+        calls.push(['new']);
+        await (options.waitForNew || Promise.resolve());
+        if (options.newFails) throw Error('failed');
+        w.S.session = chat('new', w.S.activeProfile, 100, {message_count:0});
+        w._loadingSessionId = null;
+        w._loadSessionGeneration++;
+        w._rememberNewChatDraftSession(w.S.session);
+      })().finally(() => {
+        w._newSessionInFlight = null;
+        byId('btnNewChat').setAttribute('aria-busy','false');
+      });
+      return w._newSessionInFlight;
     },
     async _saveComposerDraftNow(sid) {
       calls.push(['draft', sid, w.S.activeProfile]);
@@ -164,6 +184,23 @@ test('an unconfirmed native draft restoration does not release recovery', async 
   assert.deepEqual(f.restores,[{sid:'main_recovered',preserve:false}]);
 });
 
+for (const suppressRestore of [false, true]) {
+  test(`ordinary protected load ${suppressRestore ? 'stays locked without' : 'unlocks only after'} draft restoration`, async t => {
+    const f = await fixture(t, {onlySaved:true, storage:{'lastSession:alpha':recent.session_id},
+      messagesFail:[recent.session_id,'main'], suppressRestore});
+    await f.click('alpha');
+    const box = f.w.document.getElementById('composerBox');
+    f.w.document.getElementById('msg').value = 'QA original source draft';
+    const restored = {...chat('main_recovered','default',25), composer_draft:{text:'QA recovered chat draft',files:[]}};
+    f.loaded(restored); // Deliberately ordinary: no force/preserve/external reason.
+    assert.deepEqual(f.restores,[{sid:'main_recovered',preserve:false}], 'every owner-changing load must check the host restore');
+    assert.equal(box.inert,suppressRestore);
+    assert.equal(box.classList.contains('hpb-draft-unverified'),suppressRestore);
+    assert.equal(f.w.document.getElementById('hpb-recovery').hidden,!suppressRestore);
+    assert.equal(f.w.document.getElementById('msg').value,suppressRestore ? 'QA original source draft' : 'QA recovered chat draft');
+  });
+}
+
 test('a saved chat survives a message failure even after visiting a fallback and switching away', async t => {
   const f = await fixture(t, {storage:{'lastSession:alpha':recent.session_id}, messagesFail:[recent.session_id]});
   await f.click('alpha');
@@ -217,6 +254,64 @@ for (const [label, options, targetLoads] of [
     assert.equal(f.values.get('lastSession:alpha'), recent.session_id);
   });
 }
+
+const deferred = () => { let release; const promise = new Promise(resolve => { release = resolve; }); return {promise, release}; };
+for (const kind of ['sidebar', 'new-chat']) {
+  test(`a ${kind} supersedes a hung owned load before it resolves`, async t => {
+    const stale = deferred(), replacement = deferred(), next = deferred();
+    const f = await fixture(t, {waitForLoad:stale.promise, waitForLoads:{alpha_old:replacement.promise,main:next.promise}, waitForNew:replacement.promise});
+    const box = f.w.document.getElementById('composerBox');
+    try {
+      f.button('alpha').click();
+      for (let i=0;i<20 && !f.calls.some(c=>c[0]==='load');i++) await f.tick();
+      assert.equal(box.inert,true);
+      const opening = kind === 'sidebar' ? f.w.loadSession(old.session_id) : f.w.newSession();
+      await new Promise(resolve=>setTimeout(resolve,80));
+      assert.equal(box.inert,true,'replacement cannot accept input before its own receipt');
+      assert.equal(f.button('alpha').classList.contains('hpb-pending'),true,'handoff keeps destination highlight');
+      assert.match(f.w.document.querySelector('.hpb-status').textContent,/alpha/);
+      replacement.release(); await opening;
+      await new Promise(resolve=>setTimeout(resolve,100));
+      assert.equal(box.inert,false,'healthy replacement must not wait for stale request');
+      assert.equal(f.button('alpha').disabled,false);
+      assert.equal(f.button('alpha').getAttribute('aria-pressed'),'true');
+      assert.equal(box.classList.contains('hpb-draft-unverified'),false);
+      // A third transition starts while the original Promise is unresolved.
+      f.button('default').click();
+      for (let i=0;i<20 && !f.calls.some(c=>c[0]==='load'&&c[1]==='main');i++) await f.tick();
+      assert.equal(f.button('default').classList.contains('hpb-pending'),true);
+      stale.release(); await f.tick(); await f.tick();
+      assert.equal(f.button('default').classList.contains('hpb-pending'),true,'obsolete finally cannot clear the new owner');
+      assert.equal(box.inert,true);
+      next.release(); await new Promise(resolve=>setTimeout(resolve,100));
+      assert.equal(box.inert,false);
+      assert.equal(f.w.S.activeProfile,'default');
+    } finally {stale.release();replacement.release();next.release();await f.tick();}
+  });
+}
+
+test('a long wait explains the pause and the source pill can supersede the hung request', async t => {
+  const stale=deferred(), next=deferred();
+  const f=await fixture(t,{waitForLoad:stale.promise,waitForLoads:{main:next.promise}});
+  try {
+    f.button('alpha').click();
+    for(let i=0;i<20&&!f.calls.some(c=>c[0]==='load');i++)await f.tick();
+    const now=f.w.Date.now();f.w.Date.now=()=>now+6000;
+    f.w.dispatchEvent(new f.w.Event('storage'));await f.tick();
+    const note=f.w.document.getElementById('hpb-recovery');
+    assert.equal(note.hidden,false);
+    assert.match(note.textContent,/Still opening.*alpha.*Choose another conversation or start a new chat/);
+    assert.equal(f.button('default').disabled,false);
+    assert.equal(f.w.document.getElementById('composerBox').inert,true);
+    f.button('default').click();
+    for(let i=0;i<20&&!f.calls.some(c=>c[0]==='load'&&c[1]==='main');i++)await f.tick();
+    assert.ok(f.calls.some(c=>c[0]==='load'&&c[1]==='main'),'source pill must initiate a real reload, not merely enable itself');
+    next.release();await new Promise(r=>setTimeout(r,100));
+    assert.equal(f.w.document.getElementById('composerBox').inert,false);
+    assert.equal(f.w.S.activeProfile,'default');
+    assert.equal(note.hidden,true);
+  }finally{stale.release();next.release();await f.tick();}
+});
 
 test('single-profile responses leave order, selection and other last-chat IDs intact', async t => {
   const storage = {profileOrder:['alpha','default'], selectedProfiles:['alpha','default'], 'lastSession:alpha':'alpha_old'};

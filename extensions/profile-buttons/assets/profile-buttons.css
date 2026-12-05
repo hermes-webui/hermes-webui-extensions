@@ -65,8 +65,8 @@
 #hermes-profile-buttons .hpb-status { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 #composerBox.hpb-composer-locked { opacity:.62; }
 #composerBox.hpb-composer-locked #btnSend { filter:grayscale(1); }
-#composerBox.hpb-composer-pending { opacity:.62; transition:opacity 0s .35s; }
-#composerBox.hpb-composer-pending #btnSend { filter:grayscale(1); transition:filter 0s .35s; }
+#composerBox.hpb-composer-pending { opacity:.62; transition:opacity .15s ease-out .5s; }
+#composerBox.hpb-composer-pending #btnSend { filter:grayscale(1); transition:filter .15s ease-out .5s; }
 #composerWrap:has(#composerBox.hpb-composer-pending) { cursor:progress; }
 #composerBox.hpb-draft-unverified :is(#msg,#attachTray) { visibility:hidden; }
 #hpb-recovery {
@@ -128,3 +128,6 @@
   #hpb-config-dialog button[data-move] { min-width:44px; }
 }
 @media (prefers-reduced-motion:reduce) { #hermes-profile-buttons .hpb-button { transition:none; } }
+@media (prefers-reduced-motion:reduce) {
+  #composerBox.hpb-composer-pending, #composerBox.hpb-composer-pending #btnSend { transition-duration:0s; }
+}
