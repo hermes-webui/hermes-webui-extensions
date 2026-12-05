@@ -32,7 +32,8 @@
     "screenshots/folders-sidebar-light.png",
     "screenshots/mobile-drawer.png",
     "screenshots/row-menu.png",
-    "screenshots/hermes-md-dialog.png"
+    "screenshots/hermes-md-dialog.png",
+    "screenshots/review-round4-06-search-hits.png"
   ],
   "permissions": {
     "webui_api": {
