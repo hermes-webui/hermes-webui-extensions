@@ -517,6 +517,11 @@
     let draftOwner = null;
     let failedChat = null;
     let ownedLoad = null;
+    let handoff = false;
+    let handoffTimer = null;
+    let ready = null;
+    let watchedCreate = null;
+    let pendingFrom = '';
     let switchToast = null;
     const mouse = window.matchMedia('(pointer: fine) and (hover: hover)');
     const recentSessionInTab = new Map();
@@ -577,7 +582,7 @@
       return (data?.profiles || []).filter(p => {
         if (!p || !validName(p.name) || seen.has(p.name)) return false;
         seen.add(p.name);
-        return p.visible !== false || p.name === active;
+        return p.visible !== false || p.name === active || ((pending || handoff) && p.name === pendingFrom);
       });
     }
 
@@ -1018,7 +1023,7 @@
     }
 
     function busy() {
-      return !!pending || nativeBusy();
+      return !!pending || handoff || nativeBusy();
     }
 
     const sessionStorageKey = name => `lastSession:${name}`;
@@ -1051,10 +1056,52 @@
 
     function adoptEmptyChat(session) {
       const sid = session.session_id;
+      if (isReady(session) && (draftOwner === sid || draftOwner === null)) return;
       if (draftOwner !== null && draftOwner !== sid && typeof _restoreComposerDraft === 'function') {
         _restoreComposerDraft(null, sid);
       }
-      draftOwner = pending ? sid : null;
+      draftOwner = pending || handoff ? sid : null;
+      ready = {session, generation: loadGeneration()};
+    }
+
+    function isReady(session) {
+      return !!ready && ready.session === session && ready.generation === loadGeneration();
+    }
+
+    // New Chat has no session-open event. Observe its native creation receipt
+    // separately from its promise: other loads can advance the generation
+    // before the created session is installed.
+    if (typeof _rememberNewChatDraftSession === 'function') {
+      const rememberNativeNewChat = _rememberNewChatDraftSession;
+      _rememberNewChatDraftSession = function (session, ...args) {
+        const result = rememberNativeNewChat.call(this, session, ...args);
+        if (session === currentSession() && !loadingSession() && !usableSession(session)) {
+          const creation = watchNativeCreate();
+          if (creation) creation.created = {session, generation: loadGeneration()};
+        }
+        return result;
+      };
+    }
+
+    function watchNativeCreate() {
+      if (!(pending || handoff || failedChat) || !creatingSession()) return null;
+      if (watchedCreate?.promise === _newSessionInFlight) return watchedCreate;
+      const creation = watchedCreate = {promise: _newSessionInFlight, before: currentSession(), generation: loadGeneration(), created: null};
+      Promise.resolve(creation.promise).then(() => {
+        const session = currentSession();
+        const receipt = creation.created;
+        const committed = receipt ? receipt.session === session && receipt.generation === loadGeneration()
+          : session !== creation.before && loadGeneration() === nextGeneration(creation.generation);
+        if ((pending || handoff || failedChat) && session?.session_id && committed &&
+            !loadingSession() && !usableSession(session)) {
+          adoptEmptyChat(session);
+          if (ownsSession(session, activeProfile())) failedChat = null;
+        }
+      }, () => {}).finally(() => {
+        if (watchedCreate === creation) watchedCreate = null;
+        sync();
+      });
+      return creation;
     }
 
     function clearSwitchToast() {
@@ -1073,23 +1120,39 @@
     function syncComposerSafety() {
       const session = currentSession();
       const active = activeProfile();
-      // Normal chat visits acknowledge readiness in the loaded hook. Native
-      // New Chat installs an empty conversation without emitting that hook.
-      if (failedChat && !pending && session?.session_id && session.session_id !== failedChat.sid &&
-          ownsSession(session, active) && !creatingSession() && !loadingSession() && !usableSession(session)) {
-        adoptEmptyChat(session);
-        failedChat = null;
+      watchNativeCreate();
+      // A newer native load may finish (or fail) after our promise returns.
+      // There is no failure hook. Check only during this handoff, and accept
+      // readiness exclusively from a matching loaded/create receipt.
+      if (handoff && !pending) {
+        if (loadingSession() || creatingSession() || nativeBusy() || watchedCreate) {
+          if (handoffTimer === null) handoffTimer = setTimeout(() => {
+            handoffTimer = null;
+            sync();
+          }, 50);
+        } else {
+          handoff = false;
+          clearTimeout(handoffTimer);
+          handoffTimer = null;
+          if (isReady(session) && ownsSession(session, active) && !failedChat) draftOwner = null;
+          else failedChat ||= {};
+        }
       }
       const mismatch = session?.session_id && validName(active) && !ownsSession(session, active);
-      const blocked = failedChat || pending || (composerLocked && mismatch);
+      const blocked = failedChat || pending || handoff || (composerLocked && mismatch);
       if (blocked && !composer.inert) {
         composer.inert = composerLocked = true;
       } else if (!blocked && composerLocked) {
         composer.inert = composerLocked = false;
       }
-      // The pending pill and live status already announce a normal switch.
-      // Keep input safety independent of the visible recovery layout.
-      const showRecovery = Boolean(failedChat || (composerLocked && mismatch && !pending));
+      // Hide an unverified draft without changing textarea/tray geometry or
+      // mutating the stored source draft. A loaded receipt exposes its owner.
+      const hideDraft = Boolean(blocked && draftOwner !== null &&
+        (mismatch || draftOwner !== session?.session_id || loadingSession() ||
+         (pending && active !== pendingFrom) || (handoff && !isReady(session))));
+      composer.classList.toggle('hpb-draft-unverified', hideDraft);
+      const showRecovery = Boolean(failedChat || (composerLocked && mismatch && !pending && !handoff));
+      composer.classList.toggle('hpb-composer-pending', Boolean((pending || handoff) && !showRecovery));
       composer.classList.toggle('hpb-composer-locked', showRecovery);
       recovery.hidden = !showRecovery;
       if (showRecovery) setRecoveryText(recovery, active);
@@ -1139,27 +1202,34 @@
       // The native cross-profile retry uses force + skipProfileResolve. Normal
       // background refreshes should not count as the user visiting a chat.
       const opts = event.opts || {};
-      if (event.preload && event.opts && failedChat?.sid === sid && !busy() && !loadingSession() && !creatingSession() &&
+      if (event.preload && event.opts && failedChat && !busy() && !loadingSession() && !creatingSession() &&
           !opts.profileButtonsOwnedLoad && !opts.externalRefreshReason) {
-        const mounted = currentSession();
-        // A healthy mounted chat is normally a no-op on reselect. In recovery
-        // only, let that same native click reload the failed chat.
-        if (mounted?.session_id === sid && ownsSession(mounted, activeProfile())) {
-          if (draftOwner !== null && draftOwner !== sid && typeof _restoreComposerDraft === 'function') {
-            // Same-SID force loads preserve active input. This input belongs to
-            // another, already-saved chat, not to the session being retried.
-            _restoreComposerDraft(null, sid);
-          }
-          opts.force = true;
-        }
-      }
-      if (event.loaded && ownedLoad && opts.profileButtonsOwnedLoad === ownedLoad) ownedLoad.opened = session;
-      if (event.loaded && !opts.profileButtonsOwnedLoad && (!opts.force || opts.skipProfileResolve) && !opts.externalRefreshReason) {
-        rememberCurrentSession(session, !opts.preserveActiveInput);
+        // Recovery follows the actual mounted chat, including a later failed
+        // load. Native profile resolution runs after this hook.
+        if (currentSession()?.session_id === sid) opts.force = true;
       }
       if (event.loaded) {
         if (session === currentSession() && ownsSession(session, activeProfile())) {
-          draftOwner = pending ? sid : null;
+          // Forced refreshes may preserve active input. A transcript receipt
+          // isn't a draft receipt while the draft is owned by a different SID.
+          // Restore through WebUI's own helper without preserving that input.
+          // The supported native restore replaces the pendingFiles array only
+          // when it applies a draft; suppression is not a successful receipt.
+          if (draftOwner !== null && draftOwner !== sid && (opts.force || opts.preserveActiveInput || opts.externalRefreshReason)) {
+            const previousFiles = S.pendingFiles;
+            if (typeof _restoreComposerDraft === 'function') _restoreComposerDraft(session.composer_draft || null, sid);
+            if (S.pendingFiles === previousFiles) {
+              failedChat ||= {};
+              syncComposerSafety();
+              return;
+            }
+          }
+          if (ownedLoad && opts.profileButtonsOwnedLoad === ownedLoad) ownedLoad.opened = session;
+          if (!opts.profileButtonsOwnedLoad && (!opts.force || opts.skipProfileResolve) && !opts.externalRefreshReason) {
+            rememberCurrentSession(session, !opts.preserveActiveInput);
+          }
+          ready = {session, generation: loadGeneration()};
+          draftOwner = pending || handoff ? sid : null;
           failedChat = null;
           if (!pending) clearSwitchToast();
         }
@@ -1256,7 +1326,7 @@
         creatingSession() || loadingSession() || nativeBusy();
       const atSource = () => currentSession()?.session_id === sourceSid;
       const atOwnedSession = () => currentSession() === lastMounted;
-      const abandoned = () => setText(status);
+      const abandoned = () => { handoff = true; setText(status); };
       const changeProfile = async profile => {
         const request = switchForExistingChat(profile);
         expectedSwitch = nextGeneration(expectedSwitch);
@@ -1309,6 +1379,9 @@
           ? await loadOwned(continuation, name, true) : true;
       };
       pending = name;
+      pendingFrom = from;
+      if (!failedChat && !handoff) ready = {session: source, generation: expectedLoad};
+      if (draftOwner === null) draftOwner = sourceSid || '';
       clearSwitchToast();
       setText(status, 'switching', name);
       sync();
@@ -1329,7 +1402,6 @@
         }
         rememberCurrentSession(source);
         if (typeof loadSession !== 'function') throw NAVIGATION_FAILED;
-        if (draftOwner === null) draftOwner = sourceSid || '';
         await saveDepartingDraft(source, from);
         if (replaced() || !atSource() || activeProfile() !== from) return abandoned();
         const before = sidebarRows();
@@ -1411,7 +1483,7 @@
             }
           } catch (_) { /* Report the actual profile, never a claimed rollback. */ }
           if (replaced() || !atOwnedSession()) return abandoned();
-          if (!restoredChat) failedChat = {sid: currentSession()?.session_id || '', target: name};
+          if (!restoredChat) failedChat = {target: name};
         }
         if (failedChat) setRecoveryText(status, activeProfile() || from);
         else {
@@ -1423,10 +1495,7 @@
         }
       } finally {
         const session = currentSession();
-        if (!failedChat && !loadingSession() && ownsSession(session, activeProfile())) {
-          // Native New Chat can retain composer text without a loaded hook.
-          // A newly created empty chat must not inherit another profile's draft.
-          if (loadGeneration() !== expectedLoad && !creatingSession() && !usableSession(session)) adoptEmptyChat(session);
+        if (!handoff && !failedChat && !loadingSession() && ownsSession(session, activeProfile())) {
           draftOwner = null;
         }
         syncComposerSafety();
@@ -1463,13 +1532,17 @@
       if (button === gear) return;
       const bounds = button.getBoundingClientRect();
       const box = list.getBoundingClientRect();
-      if (bounds.left < box.left) list.scrollLeft -= Math.ceil(box.left - bounds.left);
-      else if (bounds.right > box.right) list.scrollLeft += Math.ceil(bounds.right - box.right);
+      // Keep focused text and its outline out of the 24 px overflow fade.
+      // At a true edge the browser clamps the scroll and the fade disappears.
+      const pad = Math.max(0, Math.min(24, (box.width - bounds.width) / 2));
+      if (bounds.left < box.left + pad) list.scrollLeft -= Math.ceil(box.left + pad - bounds.left);
+      else if (bounds.right > box.right - pad) list.scrollLeft += Math.ceil(bounds.right - box.right + pad);
     }
     nav.addEventListener('focusin', ({target}) => {
       if (!toolbarButtons().includes(target)) return;
       toolbarFocus = toolbarKey(target);
       syncToolbar();
+      if (target.matches(':focus-visible')) revealButton(target);
     });
     nav.addEventListener('keydown', event => {
       if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -1556,9 +1629,10 @@
         }
       }
       const switching = busy();
+      const pressed = pending || handoff ? pendingFrom : active;
       nav.setAttribute('aria-busy', String(switching));
       for (const button of list.children) {
-        const selected = button.dataset.profile === active;
+        const selected = button.dataset.profile === pressed;
         button.setAttribute('aria-pressed', String(selected));
         button.disabled = switching || typeof switchToProfile !== 'function';
         button.classList.toggle('hpb-pending', button.dataset.profile === pending);
@@ -1569,9 +1643,9 @@
         revealButton(tabStop);
       }
       // Only scroll this row; never scroll the conversation or the page.
-      if (active !== lastActive && !nav.hidden && nav.getClientRects().length) {
-        lastActive = active;
-        const selected = [...list.children].find(b => b.dataset.profile === active);
+      if (pressed !== lastActive && !nav.hidden && nav.getClientRects().length) {
+        lastActive = pressed;
+        const selected = [...list.children].find(b => b.dataset.profile === pressed);
         if (selected && !list.contains(document.activeElement)) revealButton(selected);
       }
       updateEdges();

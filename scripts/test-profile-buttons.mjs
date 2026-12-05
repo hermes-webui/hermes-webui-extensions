@@ -23,6 +23,7 @@ async function fixture(t, options = {}) {
   const profiles = [{name:'default', is_default:true}, {name:'alpha'}, {name:'beta'}, {name:'hidden', visible:false}];
   const values = new Map(Object.entries(options.storage || {}));
   const calls = [];
+  const restores = [];
   let onOpen;
   const byId = id => w.document.getElementById(id);
   Object.assign(w, {
@@ -64,6 +65,7 @@ async function fixture(t, options = {}) {
       calls.push(['load', sid, Boolean(opts?.force)]);
       if (options.missing?.includes(sid)) return;
       w.S.session = rows.find(row=>row.session_id===sid);
+      if (options.waitForLoad && sid === recent.session_id) await options.waitForLoad;
       if (options.messagesFail?.includes(sid)) return;
       if (w.S.session) onOpen?.(sid, w.S.session, {loaded:true, opts});
     },
@@ -76,6 +78,12 @@ async function fixture(t, options = {}) {
     async _saveComposerDraftNow(sid) {
       calls.push(['draft', sid, w.S.activeProfile]);
       if (options.draftFails) throw Error('failed');
+    },
+    _restoreComposerDraft(draft, sid, opts={}) {
+      restores.push({sid, preserve:Boolean(opts.preserveActiveInput)});
+      if (options.suppressRestore) return;
+      w.S.pendingFiles = [...(draft?.files || [])];
+      byId('msg').value = draft?.text || '';
     },
     showToast: (...args) => calls.push(['toast', ...args]),
   });
@@ -90,7 +98,8 @@ async function fixture(t, options = {}) {
     for (let i=0; i<10 && nav.getAttribute('aria-busy') !== 'false'; i++) await tick();
     assert.equal(nav.getAttribute('aria-busy'), 'false');
   };
-  return {w, values, calls, click, button, tick};
+  return {w, values, calls, click, button, tick, restores,
+    loaded:(session, opts={})=>{w.S.session=session; onOpen(session.session_id,session,{loaded:true,opts});}};
 }
 
 test('chooses the latest eligible chat; a draft write failure cannot prevent navigation', async t => {
@@ -101,12 +110,58 @@ test('chooses the latest eligible chat; a draft write failure cannot prevent nav
   assert.equal(f.button('alpha').getAttribute('aria-pressed'),'true');
 });
 
+test('input stays inert and the source stays pressed until the target emits its loaded receipt', async t => {
+  let release;
+  const waitForLoad = new Promise(resolve => {release=resolve;});
+  const f = await fixture(t, {waitForLoad});
+  const box = f.w.document.getElementById('composerBox');
+  try {
+    f.button('alpha').click();
+    for (let i=0;i<10 && !f.calls.some(c=>c[0]==='load');i++) await f.tick();
+    assert.ok(f.calls.some(c=>c[0]==='load'));
+    assert.equal(box.inert,true);
+    assert.ok(box.classList.contains('hpb-composer-pending'));
+    assert.equal(f.button('default').getAttribute('aria-pressed'),'true');
+    assert.equal(f.button('alpha').getAttribute('aria-pressed'),'false');
+  } finally {release();}
+  await f.tick();
+  assert.equal(box.inert,false);
+  assert.equal(f.button('alpha').getAttribute('aria-pressed'),'true');
+  assert.ok(!box.classList.contains('hpb-composer-pending'));
+});
+
 test('replaces a saved chat which disappears after the list request', async t => {
   const f = await fixture(t, {storage:{'lastSession:alpha':'alpha_old'}, missing:['alpha_old']});
   await f.click('alpha');
   assert.equal(f.w.S.session, recent);
   assert.equal(f.values.get('lastSession:alpha'), recent.session_id);
   assert.deepEqual(f.calls.filter(c=>c[0]==='load'), [['load','alpha_old',false], ['load','alpha_recent',false]]);
+});
+
+test('a protected forced-load receipt requires native draft restoration before readiness', async t => {
+  const f = await fixture(t, {onlySaved:true,storage:{'lastSession:alpha':recent.session_id},messagesFail:[recent.session_id,'main']});
+  await f.click('alpha');
+  const box=f.w.document.getElementById('composerBox');
+  assert.equal(box.inert,true);
+  // Abstract host receipt with an empty authoritative draft. Check readiness,
+  // not messages or data from another user.
+  const loaded={...chat('main_recovered','default',25),composer_draft:{text:'',files:[]}};
+  f.loaded(loaded,{force:true,externalRefreshReason:'fixture'});
+  assert.deepEqual(f.restores,[{sid:'main_recovered',preserve:false}]);
+  assert.equal(box.inert,false);
+  f.loaded(loaded,{force:true,externalRefreshReason:'fixture'});
+  assert.equal(f.restores.length,1,'healthy refresh must remain native');
+});
+
+test('an unconfirmed native draft restoration does not release recovery', async t => {
+  const f=await fixture(t,{onlySaved:true,storage:{'lastSession:alpha':recent.session_id},messagesFail:[recent.session_id,'main'],suppressRestore:true});
+  await f.click('alpha');
+  const box=f.w.document.getElementById('composerBox');
+  assert.equal(box.inert,true);
+  f.loaded({...chat('main_recovered','default',25),composer_draft:{text:'',files:[]}},{force:true});
+  assert.equal(box.inert,true);
+  assert.equal(f.w.document.getElementById('hpb-recovery').hidden,false);
+  assert.deepEqual(f.restores,[{sid:'main_recovered',preserve:false}]);
 });
 
 test('a saved chat survives a message failure even after visiting a fallback and switching away', async t => {

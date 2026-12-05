@@ -21,8 +21,8 @@
   mask-image:linear-gradient(to right, transparent, #000 var(--hpb-fade-start), #000 calc(100% - var(--hpb-fade-end)), transparent);
 }
 #hermes-profile-buttons .hpb-list::-webkit-scrollbar { display:none; }
-#hermes-profile-buttons .hpb-more-start { --hpb-fade-start:9px; }
-#hermes-profile-buttons .hpb-more-end { --hpb-fade-end:9px; }
+#hermes-profile-buttons .hpb-more-start { --hpb-fade-start:24px; }
+#hermes-profile-buttons .hpb-more-end { --hpb-fade-end:24px; }
 #hermes-profile-buttons .hpb-scroll-track {
   display:none; position:absolute; left:0; right:calc(var(--hpb-gap) + var(--hpb-gear-width));
   bottom:0; height:6px; cursor:ew-resize; user-select:none;
@@ -38,6 +38,7 @@
   display:inline-flex; flex:0 0 auto; align-items:center; justify-content:center;
   gap:6px; min-height:28px; padding:4px 10px; border:1px solid var(--border, #777);
   border-radius:6px; background:transparent; color:var(--muted); font:inherit;
+  font-weight:600;
   white-space:nowrap; cursor:pointer; transition:background .12s, color .12s;
   user-select:none; -webkit-touch-callout:none;
 }
@@ -46,14 +47,17 @@
 #hermes-profile-buttons .hpb-button[aria-pressed="true"] {
   color:var(--text); background:color-mix(in srgb, var(--accent, var(--link)) 13%, transparent);
   border-color:color-mix(in srgb, var(--accent, var(--link)) 55%, var(--border));
-  font-weight:600;
 }
-#hermes-profile-buttons .hpb-button[aria-pressed="true"]::before {
-  content:""; width:5px; height:5px; border-radius:50%; background:var(--accent, var(--link));
+#hermes-profile-buttons .hpb-button::before {
+  content:""; flex:0 0 5px; width:5px; height:5px; border-radius:50%; background:transparent;
 }
+#hermes-profile-buttons .hpb-button[aria-pressed="true"]::before { background:var(--accent, var(--link)); }
 #hermes-profile-buttons .hpb-button:focus-visible { outline:2px solid var(--accent, var(--link)); outline-offset:-2px; }
 #hermes-profile-buttons .hpb-button:disabled { cursor:wait; opacity:.55; }
-#hermes-profile-buttons .hpb-button.hpb-pending { border-style:dashed; border-color:var(--accent, var(--link)); }
+#hermes-profile-buttons .hpb-button.hpb-pending {
+  opacity:1; color:var(--text); border-style:dashed; border-color:var(--accent, var(--link));
+  background:color-mix(in srgb, var(--accent, var(--link)) 20%, transparent);
+}
 #hermes-profile-buttons.hpb-reordering, #hermes-profile-buttons.hpb-reordering .hpb-button { cursor:grabbing; user-select:none; }
 #hermes-profile-buttons .hpb-button.hpb-dragging { opacity:.4; }
 #hermes-profile-buttons .hpb-button.hpb-drop-before { box-shadow:inset 3px 0 var(--accent, var(--link)); }
@@ -61,6 +65,10 @@
 #hermes-profile-buttons .hpb-status { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
 #composerBox.hpb-composer-locked { opacity:.62; }
 #composerBox.hpb-composer-locked #btnSend { filter:grayscale(1); }
+#composerBox.hpb-composer-pending { opacity:.62; transition:opacity 0s .35s; }
+#composerBox.hpb-composer-pending #btnSend { filter:grayscale(1); transition:filter 0s .35s; }
+#composerWrap:has(#composerBox.hpb-composer-pending) { cursor:progress; }
+#composerBox.hpb-draft-unverified :is(#msg,#attachTray) { visibility:hidden; }
 #hpb-recovery {
   margin:4px auto; max-width:100%; width:fit-content; padding:4px 8px;
   border:1px solid var(--border, #777); border-radius:6px; color:var(--text);
