@@ -66,7 +66,32 @@ function makeHarness({ projects = [], sessions = [], session = null, dialogs = n
     if (p !== undefined) projectsData = p;
     if (s !== undefined) sessionsData = s;
   };
-  w.S = { session, activeProfile: 'default' };
+  // core's `S` is a top-level `const` (static/ui.js): lexical, NEVER a window
+  // property. The fixture mirrors that (a `window.S` fixture is exactly why
+  // the suite missed the profile-switch bug — review round 3, fix 3), so S
+  // mutations go through setS/S. `filterSessions` is mirrored too: core's
+  // box oninput, tag chip, clearSessionSearch and Escape are all bare-name
+  // calls (review fixes 1+2), and core resets the content lane to a FRESH
+  // [] for an empty box (sessions.js).
+  const baseGlobals =
+    'const S = { session: ' + JSON.stringify(session) + ', activeProfile: "default" };\n' +
+    'globalThis.__getS = function () { return S; };\n' +
+    'globalThis.__patchS = function (patch) { Object.assign(S, patch); return S; };\n' +
+    'var _contentSearchResults = (globalThis.__coreHits = globalThis.__coreHits || []);\n' +
+    'globalThis.__setCoreHits = function (arr) { _contentSearchResults = arr; globalThis.__coreHits = arr; };\n' +
+    'var filterSessions = function () {\n' +
+    '  globalThis.__filterCalls = (globalThis.__filterCalls || 0) + 1;\n' +
+    '  const inp = document.getElementById("sessionSearch");\n' +
+    '  const cl = document.getElementById("sessionSearchClear");\n' +
+    '  if (cl) cl.hidden = !(inp && inp.value);\n' +
+    '  if (inp && !(inp.value || "").trim()) globalThis.__setCoreHits([]);\n' +
+    '  const l = document.getElementById("sessionList");\n' +
+    '  const m = document.createTextNode("");\n' +
+    '  l.appendChild(m); l.removeChild(m);\n' +
+    '};\n';
+  h.S = () => w.__getS();
+  h.setS = (patch) => w.__patchS(patch);
+  h.filterCalls = () => w.__filterCalls || 0;
   w.showToast = (m) => h.toasts.push(String(m));
   w.registerHermesSessionOpenHandler = (fn) => { h.sessionOpenHooks = h.sessionOpenHooks || []; h.sessionOpenHooks.push(fn); return true; };
   w._openSidebarSession = (s) => h.opens.push(s && s.session_id);
@@ -126,7 +151,7 @@ function makeHarness({ projects = [], sessions = [], session = null, dialogs = n
     return { ok: false, status: 404, json: async () => ({ error: 'unknown ' + url }) };
   };
   w.matchMedia = () => ({ matches: false });
-  w.eval(coreGlobals + source);
+  w.eval(baseGlobals + coreGlobals + source);
   h.pf = () => w.__PF__;
   h.rows = () => [...h.d.querySelectorAll('#pf-folders .pf-row')];
   h.rowFor = (sid) => h.d.querySelector(`#pf-folders .pf-row[data-sid="${sid}"]`);
@@ -197,7 +222,7 @@ async function main() {
     const showLess = body.querySelector('.pf-showless');
     check(showLess, 'expanded window past PAGE_SIZE shows Show less');
     // with no active chat the plain 5-row window + Show more applies
-    h.w.S.session = null;
+    h.setS({ session: null });
     await h.refresh();
     const more = h.groupBody('p1').querySelector('.pf-showmore');
     checkEqual(h.groupBody('p1').querySelectorAll('.pf-row').length, 5, 'without an active row the page window is exactly PAGE_SIZE');
@@ -252,14 +277,14 @@ async function main() {
     checkEqual(h.drawerCloses, 1, 'mobile drawer closed after new session (closeMobileSidebar)');
     // core's empty-chat reuse guard (#1171) is honored for unscoped "+"
     h.w._currentSessionIsReusableEmptyChat = () => true;
-    h.w.S.session = { session_id: 'empty-1', project_id: null };
+    h.setS({ session: { session_id: 'empty-1', project_id: null } });
     const drawerBefore = h.drawerCloses;
     h.d.querySelector('#pf-folders .pf-group[data-key="unassigned"] .pf-group-plus').click();
     await tick(5);
     checkEqual(h.newSessionCalls.length, 1, 'unassigned "+" reuses the open empty unassigned chat instead of minting a new one');
     checkEqual(h.drawerCloses, drawerBefore + 1, 'reuse path also closes the mobile drawer');
     // ...but never an empty chat that is filed under a project
-    h.w.S.session = { session_id: 'empty-2', project_id: 'p1' };
+    h.setS({ session: { session_id: 'empty-2', project_id: 'p1' } });
     h.d.querySelector('#pf-folders .pf-group[data-key="unassigned"] .pf-group-plus').click();
     await tick(5);
     checkEqual(h.newSessionCalls.length, 2, 'unassigned "+" does not reuse an empty chat that belongs to a project');
@@ -295,7 +320,7 @@ async function main() {
     // session-open hook path: repaints highlight from cached state (core's
     // own list refresh, caught by the wrapper, is what pulls new rows)
     check((h.sessionOpenHooks || []).length >= 1, 'registers a core session-open handler');
-    h.w.S = { session: { session_id: 's1' }, activeProfile: 'default' };
+    h.setS({ session: { session_id: 's1' }, activeProfile: 'default' });
     h.sessionOpenHooks[0]('s1', { session_id: 's1' }, { loaded: true });
     check(!!h.d.querySelector('#pf-folders .pf-row.pf-active[data-sid="s1"]'),
       'session-open hook highlights the opened row');
@@ -309,7 +334,7 @@ async function main() {
     await boot(h);
     const input = h.d.getElementById('sessionSearch');
     input.value = 'report';
-    input.dispatchEvent(new h.w.Event('input'));
+    input.dispatchEvent(new h.w.Event('input')); h.w.filterSessions();
     await tick(180); // extension-side 120ms debounce
     checkEqual(h.d.querySelectorAll('#pf-folders .pf-row').length, 1, 'typing filters the folder list');
     // core's clear button sets value + filterSessions() WITHOUT an input event
@@ -327,17 +352,13 @@ async function main() {
     // #sessionList right after assigning them. The folder view must adopt
     // both signals, not just the title filter.
     const sessions = [session('s1', { title: 'Quarterly report' }), session('s2', { title: 'Hardware invoices' }), session('s9', { title: 'Lunch plans' })];
-    const h = makeHarness({
-      projects: [], sessions,
-      // The core REPLACES the array for every accepted response, so the
-      // harness swaps it the same way instead of mutating in place.
-      coreGlobals: 'var _contentSearchResults = (globalThis.__coreHits = globalThis.__coreHits || []);\n'
-        + 'globalThis.__setCoreHits = function (arr) { _contentSearchResults = arr; globalThis.__coreHits = arr; };\n',
-    });
+    // The core REPLACES the array for every accepted response, so the
+    // harness swaps it the same way instead of mutating in place (base).
+    const h = makeHarness({ projects: [], sessions });
     await boot(h);
     const input = h.d.getElementById('sessionSearch');
     input.value = 'reconciliation';
-    input.dispatchEvent(new h.w.Event('input'));
+    input.dispatchEvent(new h.w.Event('input')); h.w.filterSessions();
     await tick(180);
     checkEqual(h.d.querySelectorAll('#pf-folders .pf-row').length, 0,
       'a content-only query initially hides title-non-matching rows');
@@ -386,13 +407,9 @@ async function main() {
       session('s3', { title: 'Gamma three' }),
       session('sx', { title: 'Zeta unrelated' }),
     ];
-    const h = makeHarness({
-      projects: [], sessions,
-      // The core REPLACES the array for every accepted response, so the
-      // harness swaps it the same way instead of mutating in place.
-      coreGlobals: 'var _contentSearchResults = (globalThis.__coreHits = globalThis.__coreHits || []);\n'
-        + 'globalThis.__setCoreHits = function (arr) { _contentSearchResults = arr; globalThis.__coreHits = arr; };\n',
-    });
+    // The core REPLACES the array for every accepted response, so the
+    // harness swaps it the same way instead of mutating in place (base).
+    const h = makeHarness({ projects: [], sessions });
     await boot(h);
     const input = h.d.getElementById('sessionSearch');
     const list = h.d.getElementById('sessionList');
@@ -402,7 +419,7 @@ async function main() {
     const snippet = (sid) => { const r = h.rowFor(sid); return r && r.querySelector('.pf-row-hit') && r.querySelector('.pf-row-hit').textContent; };
 
     input.value = 'amberly';
-    input.dispatchEvent(new h.w.Event('input'));
+    input.dispatchEvent(new h.w.Event('input')); h.w.filterSessions();
     await tick(180);
     setHits([
       { session_id: 's1', match_preview: 'the amberly bridge collapsed' },
@@ -417,7 +434,7 @@ async function main() {
     // query's lane must not be shown under the new query (core only clears
     // on an empty query, so the array is stale-by-design here)
     input.value = 'cobaltine';
-    input.dispatchEvent(new h.w.Event('input'));
+    input.dispatchEvent(new h.w.Event('input')); h.w.filterSessions();
     await tick(180);
     checkEqual(h.rows().length, 0, 'stale hits from the previous query are hidden mid-search');
 
@@ -459,7 +476,7 @@ async function main() {
     check(!!h.groupBody('p2'), 'without a query every folder renders');
     const input = h.d.getElementById('sessionSearch');
     input.value = 'amberly';
-    input.dispatchEvent(new h.w.Event('input'));
+    input.dispatchEvent(new h.w.Event('input')); h.w.filterSessions();
     await tick(180);
     await h.refresh();
     check(!!h.groupBody('p1'), 'the matching folder stays');
@@ -468,13 +485,16 @@ async function main() {
     check(body1 && !body1.textContent.includes('No chats in this project yet'),
       'the false empty-folder copy never shows mid-query');
     input.value = 'zzznomatch';
-    input.dispatchEvent(new h.w.Event('input'));
-    await tick(180);
+    input.dispatchEvent(new h.w.Event('input')); h.w.filterSessions();
+    // core answers the zero-hit query (a FRESH empty array + repaint)
+    h.w.__setCoreHits([]);
+    { const m = h.d.createTextNode(''); const l = h.d.getElementById('sessionList'); l.appendChild(m); l.removeChild(m); }
+    await tick(250);
     await h.refresh();
     const empty = h.d.querySelector('#pf-folders .pf-empty');
     check(empty && empty.textContent.includes('No conversations match'), 'one no-match line when nothing matches anywhere');
     input.value = '';
-    input.dispatchEvent(new h.w.Event('input'));
+    input.dispatchEvent(new h.w.Event('input')); h.w.filterSessions();
     await tick(180);
     await h.refresh();
     check(!!h.groupBody('p2'), 'clearing the query restores every folder');
@@ -489,8 +509,6 @@ async function main() {
   // Fix 3: "No conversations match" only after core answered for THIS query;
   // before that the same slot says "Searching…".
   {
-    const CORE_GLOBALS = 'var _contentSearchResults = (globalThis.__coreHits = globalThis.__coreHits || []);\n'
-      + 'globalThis.__setCoreHits = function (arr) { _contentSearchResults = arr; globalThis.__coreHits = arr; };\n';
     const mk = () => makeHarness({
       projects: [],
       sessions: [
@@ -498,7 +516,6 @@ async function main() {
         session('s2', { title: 'Beta two' }),
         session('s3', { title: 'Gamma three' }),
       ],
-      coreGlobals: CORE_GLOBALS,
     });
     const wire = (h) => {
       const list = h.d.getElementById('sessionList');
@@ -507,7 +524,7 @@ async function main() {
         input,
         // core's own idiom: assign the array, then repaint #sessionList
         setHits: (arr) => { h.w.__setCoreHits(arr.map(x => Object.assign({}, x))); const m = h.d.createTextNode(''); list.appendChild(m); list.removeChild(m); },
-        type: async (q) => { input.value = q; input.dispatchEvent(new h.w.Event('input')); await tick(180); },
+        type: async (q) => { input.value = q; input.dispatchEvent(new h.w.Event('input')); h.w.filterSessions(); await tick(180); },
         empty: () => h.d.querySelector('#pf-folders .pf-empty'),
       };
     };
@@ -566,8 +583,13 @@ async function main() {
         check(!!empty() && empty().textContent.includes('Searching'),
           'fix 2+3: a failed search shows the pending line, not stale rows');
         await tick(4400);                                     // past the answer fallback
-        check(!!empty() && empty().textContent.includes('No conversations match'),
-          'fix 3: after the fallback a never-answered query says no-match');
+        const fb = empty();
+        check(!!fb && fb.textContent.includes('No title matches'),
+          'fix 3+: after the fallback an unanswered query claims only the title filter');
+        check(!!fb && fb.textContent.includes("Message search didn't respond"),
+          'fix 3+: the fallback keeps a second line saying the message lane never answered');
+        check(!!fb && !!fb.querySelector('.pf-empty-hint'),
+          'fix 3+: the fallback hint uses the .pf-empty-hint style');
       }
       h.close();
     }
@@ -578,7 +600,6 @@ async function main() {
       const h = makeHarness({
         projects: [],
         sessions: [session('sv', { title: 'Vermeil lantern' }), session('s2', { title: 'Beta two' })],
-        coreGlobals: CORE_GLOBALS,
       });
       const { setHits, type, empty } = wire(h);
       await boot(h);
@@ -615,6 +636,140 @@ async function main() {
         !n.classList.contains('session-search-hit') && !n.classList.contains('session-search-hit-preview')) : [];
       check(stray.length === 0, 'the snippet holds only text and highlight spans, never preview markup');
       checkEqual(span ? span.textContent : '', nasty, 'the preview text is verbatim');
+      h.close();
+    }
+  }
+
+  // ── 6f. review round 3: attribution through the bare-name filterSessions hook ──
+  // (1) a search started WITHOUT typing (core's tag chip) must be credited to
+  //     the chip's query — the old input-listener hook never fired there, so
+  //     the chip's hits were credited to the previous text (invisible) and a
+  //     later retyped query adopted the chip's snippets;
+  // (2) clear → retype: core's empty-box `[]` is credited to '', so a retyped
+  //     query stays pending until ITS own answer arrives (no early no-match);
+  // (3) a profile switch (fixture S is a lexical `const`, like core's ui.js —
+  //     a `window.S` fixture is why the suite missed this) strips the query
+  //     from the old lane, asks core once, and shows nothing but "Searching…"
+  //     until the new profile's answer lands;
+  // (4) optional gap: a lane settled in Classic stays credited on the switch.
+  {
+    const mk = () => makeHarness({
+      projects: [],
+      sessions: [
+        session('s1', { title: 'Alpha one' }),
+        session('s2', { title: 'Beta two' }),
+        session('s3', { title: 'Gamma three' }),
+      ],
+    });
+    const wire = (h) => {
+      const list = h.d.getElementById('sessionList');
+      const input = h.d.getElementById('sessionSearch');
+      return {
+        input,
+        // core's idiom: assign a fresh array, then repaint #sessionList
+        setHits: (arr) => { h.w.__setCoreHits(arr.map(x => Object.assign({}, x))); const m = h.d.createTextNode(''); list.appendChild(m); list.removeChild(m); },
+        repaint: () => { const m = h.d.createTextNode(''); list.appendChild(m); list.removeChild(m); },
+        type: async (q) => { input.value = q; input.dispatchEvent(new h.w.Event('input')); h.w.filterSessions(); await tick(180); },
+        // core's tag chip (sessions.js): value=tag; filterSessions() — NO input event
+        chip: async (tag) => { input.value = tag; h.w.filterSessions(); await tick(180); },
+        // core's clearSessionSearch(): value=''; filterSessions() — NO input event
+        clear: async () => { input.value = ''; h.w.filterSessions(); await tick(180); },
+        empty: () => h.d.querySelector('#pf-folders .pf-empty'),
+      };
+    };
+
+    // (a) tag chip: a search started without typing
+    {
+      const h = mk(); const { setHits, type, chip } = wire(h);
+      await boot(h);
+      await type('bisque');
+      setHits([{ session_id: 's1', match_preview: 'bisque kiln notes' }]);
+      await tick(250);
+      checkEqual(h.rows().length, 1, '6f: the first query renders its content hits');
+      await chip('#glazeworks');
+      checkEqual(h.rows().length, 0,
+        '6f fix 1: the chip query does not inherit the lane belonging to the previous query');
+      setHits([{ session_id: 's2', match_preview: 'glazeworks tiles' }, { session_id: 's3', match_preview: 'glazeworks at the kiln' }]);
+      await tick(250);
+      checkEqual(h.rows().length, 2, '6f fix 1: the own hits of the chip search render under the chip query');
+      // the review's repro 2: retype 'bisque' while its search is failing
+      await type('bisque');
+      checkEqual(h.rows().length, 0,
+        '6f fix 1: a failing retyped search never adopts the chip lane');
+      const em = wire(h).empty();
+      check(!!em && em.textContent.includes('Searching'),
+        '6f fix 1: the failing retyped query is pending, not showing stale snippets');
+      h.close();
+    }
+
+    // (b) clear → retype the same query
+    {
+      const h = mk(); const { setHits, type, clear, empty } = wire(h);
+      await boot(h);
+      await type('amberly');
+      setHits([{ session_id: 's1', match_preview: 'the amberly bridge collapsed' }]);
+      await tick(250);
+      checkEqual(h.rows().length, 1, '6f: hits render before the clear');
+      await clear();          // core assigns a fresh [] inside the wrapped call
+      await type('amberly');  // the SAME query, its own answer still in flight
+      const em = empty();
+      check(!!em && em.textContent.includes('Searching'),
+        '6f fix 2: a retyped query shows Searching…, not the [] from the clear answered as no-match');
+      check(!!em && !em.textContent.includes('No conversations match'),
+        '6f fix 2: no-match is not claimed before core answered this query');
+      checkEqual(h.rows().length, 0, '6f fix 2: no stale rows under the retyped query');
+      setHits([{ session_id: 's2', match_preview: 'amberly river ferry' }]);
+      await tick(250);
+      check(!!h.rowFor('s2'), '6f fix 2: the fresh answer for the retyped query renders');
+      h.close();
+    }
+
+    // (c) profile switch through the lexical const S (no window.S)
+    {
+      const h = mk(); const { setHits, type, repaint, empty } = wire(h);
+      await boot(h);
+      check(!('S' in h.w), '6f fix 3: the fixture keeps S lexical — window.S is undefined, like core');
+      checkEqual(h.S().activeProfile, 'default', '6f: S is reachable through the bare name');
+      await type('zephyrine');
+      setHits([{ session_id: 's1', match_preview: 'zephyrine glass' }]);
+      await tick(250);
+      checkEqual(h.rows().length, 1, '6f fix 3: hits of the active profile render');
+      const before = h.filterCalls();
+      // core's switch: S.activeProfile flips and the sidebar repaints; the
+      // content lane is NOT re-run (sessions.js clears it only for an empty box)
+      h.setS({ activeProfile: 'profile-b' });
+      repaint();
+      await tick(300);
+      checkEqual(h.rows().length, 0,
+        '6f fix 3: snippets of the old profile are hidden the moment the profile changes');
+      const em = empty();
+      check(!!em && em.textContent.includes('Searching'),
+        '6f fix 3: after the switch the slot stays pending, not "No conversations match"');
+      check(h.filterCalls() > before,
+        '6f fix 3: core is asked once for the content answer of the new profile');
+      const asked = h.filterCalls();
+      await tick(100);
+      checkEqual(h.filterCalls(), asked, '6f fix 3: the ask stays a single call — no loop');
+      setHits([{ session_id: 's3', match_preview: 'port zephyrine of profile b' }]);
+      await tick(250);
+      check(!!h.rowFor('s3'), '6f fix 3: the answer of the new profile renders under the active query');
+      check(!h.rowFor('s1'), '6f fix 3: row of the old profile never comes back');
+      h.close();
+    }
+
+    // (d) a lane settled in Classic stays credited across the mode switch
+    {
+      const h = mk(); const { setHits, type } = wire(h);
+      await boot(h);
+      h.d.getElementById('pf-mode-toggle').click();          // → Classic
+      await tick(60);
+      await type('quillmoss');
+      setHits([{ session_id: 's2', match_preview: 'quillmoss shards' }]);
+      await tick(250);                                       // settles while Classic shows the list
+      h.d.getElementById('pf-mode-toggle').click();          // → Folders, same query
+      await tick(250);
+      check(!!h.rowFor('s2'),
+        '6f optional: a lane settled in Classic stays credited on entering Folders');
       h.close();
     }
   }
@@ -677,7 +832,7 @@ async function main() {
   }
   {
     const h = makeHarness({ projects: [], sessions: [session('s1')], coreMenu: true, dialogs: { confirm: Promise.resolve(true) } });
-    h.w.S = { session: { session_id: 's1' }, activeProfile: 'default' };
+    h.setS({ session: { session_id: 's1' }, activeProfile: 'default' });
     await boot(h);
     h.rowFor('s1').querySelector('.pf-row-more').click();
     const fetchesBefore = h.fetches.filter((u) => u.startsWith('/api/sessions')).length;
@@ -687,7 +842,7 @@ async function main() {
     checkEqual(h.coreDeletes.join(','), 's1', 'deleting the open chat is core deleteSession too (core moves off the dead id)');
     check(h.fetches.filter((u) => u.startsWith('/api/sessions')).length > fetchesBefore, 'folder view refreshes after core delete');
     // regenerate title -> core endpoint with prefer_latest
-    h.w.S = { session: null, activeProfile: 'default' };
+    h.setS({ session: null });
     h.rowFor('s1').querySelector('.pf-row-more').click();
     const regen = [...h.mountedMenus[1].querySelectorAll('button')].find((b) => b.textContent.includes('Regenerate title'));
     regen.onclick({});
@@ -1007,15 +1162,15 @@ async function main() {
   {
     const projects = [{ project_id: 'p1', name: 'Alpha' }];
     const h = makeHarness({ projects, sessions: [session('s1', { project_id: 'p1' })], coreMenu: true });
-    h.w.S = { session: { session_id: 's1', project_id: 'p1' }, activeProfile: 'default' };
+    h.setS({ session: { session_id: 's1', project_id: 'p1' }, activeProfile: 'default' });
     await boot(h);
     h.rowFor('s1').querySelector('.pf-row-more').click();
     [...h.mountedMenus[0].querySelectorAll('button')].find((b) => b.textContent.includes('Unassigned')).onclick({});
     await tick(20);
-    checkEqual(h.w.S.session.project_id, null, 'moving the open chat updates S.session.project_id');
+    checkEqual(h.S().session.project_id, null, 'moving the open chat updates S.session.project_id');
     // stale core record says unassigned, fresh list row says p1 -> do not reuse
     h.w._currentSessionIsReusableEmptyChat = () => true;
-    h.w.S = { session: { session_id: 'e1', project_id: null }, activeProfile: 'default' };
+    h.setS({ session: { session_id: 'e1', project_id: null }, activeProfile: 'default' });
     h.setData(undefined, [session('s1'), session('e1', { project_id: 'p1' })]);
     await h.refresh();
     h.d.querySelector('#pf-folders .pf-group[data-key="unassigned"] .pf-group-plus').click();
@@ -1029,7 +1184,7 @@ async function main() {
     const projects = [{ project_id: 'p1', name: 'Alpha', default_workspace: '/ws/alpha' }];
     const sessions = [session('s1', { project_id: 'p1', workspace: '/ws/old' }), session('s2', { project_id: 'p1', workspace: '/ws/old' })];
     const h = makeHarness({ projects, sessions, coreMenu: true, dialogs: { confirm: Promise.resolve(true) } });
-    h.w.S = { session: { session_id: 's1', workspace: '/ws/old' }, activeProfile: 'default' };
+    h.setS({ session: { session_id: 's1', workspace: '/ws/old' }, activeProfile: 'default' });
     await boot(h);
     h.rowFor('s1').querySelector('.pf-row-more').click();
     [...h.mountedMenus[0].querySelectorAll('button')].find((b) => b.textContent.includes('Use project workspace')).onclick({});

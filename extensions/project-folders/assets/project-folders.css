@@ -252,7 +252,9 @@ body.pf-mode-folders #sessionList { display: none !important; }
 .pf-empty { padding: 24px 12px; text-align: center; color: var(--muted, #888); font-size: 12px; }
 /* "waiting for the core's search answer" variant of the same slot: visibly
    provisional, so it cannot be read as "nothing matched" */
-.pf-empty--pending { opacity: 0.75; font-style: italic; }
+/* Review round 3: no opacity dimming — .75 measured 3.86:1 on the 12px
+   light-theme text; the italic alone marks the line as provisional. */
+.pf-empty--pending { font-style: italic; }
 .pf-empty-hint { margin-top: 8px; font-size: 11px; }
 
 /* fallback menu (used when core's session-action menu builder is absent) */

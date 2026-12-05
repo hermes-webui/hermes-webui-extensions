@@ -430,11 +430,12 @@
       // can never keep a filter the classic list has dropped.
       syncSearchFromDom();
       // A profile switch invalidates the attributed lane: whatever array the
-      // core holds belongs to the profile the search ran in.
-      let prof = '';
-      try { prof = (window.S && window.S.activeProfile) || ''; } catch (_) {}
-      if (seenProfile !== null && prof !== seenProfile) hitsMeta = { arr: null, query: null };
-      seenProfile = prof;
+      // core holds belongs to the profile the search ran in. Review round 3,
+      // fix 3: real cores declare `const S` (static/ui.js) — lexical, never a
+      // window property — so this must read through coreS(), and the check
+      // also runs inside noteHitsReplacement() (before crediting) because
+      // runRefresh alone fires too late and would wipe the fresh answer.
+      if (noteProfileChange()) askCoreForProfile();
       const results = await Promise.allSettled([loadProjects(), loadSessions()]);
       if (results[0].status !== 'fulfilled' || results[1].status !== 'fulfilled') {
         // network hiccup — retry soon, keep the last good render; before the
@@ -546,13 +547,12 @@
           refreshNow();
         }
       }, 120);
-      // Runs synchronously, before the debounce and before the new text is
-      // recorded: the core assigns `_contentSearchResults` for the text that
-      // was in the box when it issued the request, so a replacement array is
-      // credited to the PREVIOUS recorded text, never to the one just typed.
-      input.addEventListener('input', () => {
-        try { noteHitsReplacement(); seenQuery = (input.value || '').trim(); } catch (_) {}
-      });
+      // Review round 3, fixes 1+2: the attribution hook no longer lives in
+      // an `input` listener — it wraps core's `filterSessions` (installed
+      // below), because core's tag chip and any programmatic rewrite of the
+      // box set the value and call `filterSessions()` WITHOUT an `input`
+      // event, and a clear → retype of the same query used to credit core's
+      // empty-box `[]` to the previous text.
       input.addEventListener('input', syncSearch);
       const clearBtn = document.getElementById('sessionSearchClear');
       if (clearBtn) {
@@ -569,6 +569,37 @@
       seenQuery = state.search;
       searchSince = Date.now();
       try { noteHitsReplacement(); } catch (_) {}
+
+      // Review round 3, fixes 1+2: EVERY core search transition is a bare-name
+      // `filterSessions()` call — the box's inline `oninput` (index.html), the
+      // tag chip and `clearSessionSearch()` (sessions.js), the Escape path
+      // (boot.js). It is a top-level function declaration in a classic script,
+      // so it is a writable global property and those bare-name calls resolve
+      // through it at call time. The wrapper sees every search-text change
+      // BEFORE core acts on it — including changes that dispatch no `input`
+      // event (the chip). Order inside matters:
+      //   1. `noteHitsReplacement()` credits any array the core assigned for
+      //      the PREVIOUS recorded text;
+      //   2. `seenQuery` takes the current trimmed box value (empty on a
+      //      clear) — core's empty-box `[]` is then credited to '', so a
+      //      retyped query stays pending until its own fresh answer lands;
+      //      the debounced `syncSearch()` re-runs so the folder view follows
+      //      the same transition (the chip mutates no attribute it watches);
+      //   3. the original runs untouched: `this`, arguments, result.
+      const origFilter = window.filterSessions;
+      if (typeof origFilter === 'function' && !origFilter.__pfWrapped) {
+        const wrappedFilter = function () {
+          try {
+            noteHitsReplacement();
+            const q = (input.value || '').trim();
+            seenQuery = q;
+            if (q !== state.search) syncSearch();
+          } catch (_) {}
+          return origFilter.apply(this, arguments);
+        };
+        wrappedFilter.__pfWrapped = true;
+        window.filterSessions = wrappedFilter;
+      }
     }
 
     // local patch: the core assigns _contentSearchResults from its
@@ -674,6 +705,45 @@
   let seenQuery = '';
   // Profile the attributed lane belongs to; a switch invalidates it.
   let seenProfile = null;
+  // Review round 3, fix 3: read the active profile through coreS() (real
+  // cores keep S lexical). On a switch, KEEP the array identity so the next
+  // core assignment is still detected as a replacement, but drop the query
+  // — the previous profile's hits stay hidden while the new one is asked.
+  function coreProfileKey() {
+    const s = coreS();
+    if (!s) return null; // core without S: nothing to watch
+    try { return String(s.activeProfile || ''); } catch (_) { return null; }
+  }
+  function noteProfileChange() {
+    const prof = coreProfileKey();
+    if (prof === null) return false;
+    if (seenProfile === null) { seenProfile = prof; return false; }
+    if (prof === seenProfile) return false;
+    seenProfile = prof;
+    if (hitsMeta.arr) hitsMeta = { arr: hitsMeta.arr, query: null };
+    // repaint the moment the lane is stripped: there is no array
+    // replacement to wait for, and the poll is too slow to hide rows
+    try { state.lastHash = ''; refreshNow(); } catch (_) {}
+    return true;
+  }
+  // Core does NOT re-run the content search on a profile switch (it clears
+  // the array only for an empty box), so a non-empty query would sit on
+  // "Searching…" to the 4 s fallback and then never show the new profile's
+  // answer. Ask core once, deferred: noteProfileChange can run inside the
+  // filterSessions wrapper, and a synchronous call would re-enter it.
+  let profileAskPending = false;
+  function askCoreForProfile() {
+    if (profileAskPending) return;
+    profileAskPending = true;
+    setTimeout(() => {
+      profileAskPending = false;
+      let q = '';
+      try { q = (document.getElementById('sessionSearch').value || '').trim(); } catch (_) { return; }
+      if (!q) return; // empty box: core owns no pending content answer
+      const f = coreFn('filterSessions');
+      if (typeof f === 'function') { try { f(); } catch (_) {} }
+    }, 0);
+  }
   // Fix 3: when the current query started, for the "waiting for the answer"
   // empty-state copy, plus a fallback timer so a never-answered query does not
   // stay on "Searching…" forever.
@@ -688,8 +758,11 @@
     } catch (_) { return null; }
   }
   // True when the core replaced the array; credits it to the query recorded
-  // before this event (see `seenQuery`).
+  // before this event (see `seenQuery`). Profile invalidation is checked
+  // FIRST (review round 3, fix 3): a switch must strip the query from the
+  // old lane before any credit happens.
   function noteHitsReplacement() {
+    if (noteProfileChange()) askCoreForProfile();
     const raw = rawContentHits();
     if (raw === hitsMeta.arr) return false;
     hitsMeta = { arr: raw, query: seenQuery };
@@ -900,8 +973,16 @@
               refreshNow();
             }, SEARCH_ANSWER_FALLBACK_MS);
           }
-        } else {
+        } else if (coreAnsweredForQuery()) {
           setScrollEmpty(L('pf_no_search_matches', 'No conversations match this search.'), false);
+        } else {
+          // Review round 3 (optional copy): the core never answered this query
+          // within the fallback window — "no conversations match" would claim
+          // more than we know. Only the title filter answered here, and the
+          // message lane is silent about the rest.
+          setScrollEmpty(
+            L('pf_no_title_matches', 'No title matches.'), false,
+            L('pf_search_no_response', "Message search didn't respond."));
         }
         if (focusCap) restoreFocusKey(focusCap);
         return;
@@ -940,13 +1021,21 @@
   }
 
   let emptyEl = null;
-  function setScrollEmpty(msg, pending) {
+  function setScrollEmpty(msg, pending, hint) {
     for (const [key, dom] of Array.from(groupDom)) {
       try { dom.groupEl.remove(); } catch (_) {}
       groupDom.delete(key);
     }
-    if (!emptyEl) { emptyEl = el('div', 'pf-empty'); scrollEl.appendChild(emptyEl); }
-    emptyEl.textContent = msg;
+    if (!emptyEl) {
+      emptyEl = el('div', 'pf-empty');
+      // the line announces itself when it settles (core does the same for
+      // its list-error note)
+      emptyEl.setAttribute('role', 'status');
+      emptyEl.setAttribute('aria-live', 'polite');
+      scrollEl.appendChild(emptyEl);
+    }
+    emptyEl.textContent = msg; // clears any previous hint
+    if (hint) emptyEl.appendChild(el('div', 'pf-empty-hint', hint));
     emptyEl.classList.toggle('pf-empty--pending', !!pending);
     emptyEl.style.display = '';
   }
