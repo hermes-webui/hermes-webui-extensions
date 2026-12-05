@@ -1,27 +1,8 @@
 (() => {
   'use strict';
 
-  // ── Custom Branding extension for Hermes WebUI ───────────────────────────
-  // White-label the Hermes chrome with your own logo + favicon. Click the
-  // titlebar logo to open a small picker (upload / clear a logo, upload / clear
-  // a favicon). Uploaded images are processed entirely in the browser
-  // (FileReader -> <canvas> downscale -> data-URL) and stored in localStorage;
-  // nothing is uploaded anywhere.
-  //
-  // On boot and on every DOM re-render it swaps:
-  //   - the app titlebar logo (the inline <svg> inside .app-titlebar-icon)
-  //   - the empty-state hero logo (the inline <svg> inside .empty-logo)
-  //   - the favicon <link> nodes in <head> (rel="icon" / "shortcut icon" /
-  //     "apple-touch-icon")
-  // with your stored images, and restores the originals when you clear them.
-  //
-  // Rebuilt as a client-side extension from closed core PR
-  // nesquena/hermes-webui#3307 (author: @gavinssr, "Add custom logo and favicon
-  // uploads"). #3307 shipped a server-side upload endpoint + config.yaml
-  // persistence; extensions cannot add core endpoints, so this is a pure
-  // client-side rebuild using localStorage data-URLs.
-  //
-  // Pure DOM-injection, client-side only — no core changes, no backend.
+  // Based on the client-side rebuild of gavinssr's core PR #3307.
+  // Core owns shared metadata/icons; this extension owns the editor and DOM logos.
 
   const EXT = 'custom-branding';
   if (window.__hermesCustomBrandingLoaded) return;
@@ -43,9 +24,175 @@
   // Core favicon links we neutralize while a custom favicon is active.
   const FAVICON_SELECTOR = 'link[rel="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"]';
 
+  const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+  const nullableString = value => value === null || typeof value === 'string';
+  // v1 guarantees an app-root base. Accept only the exact public derivative paths.
+  function assetURL(value) {
+    if (typeof value !== 'string' || !/^branding\/[a-f0-9]{64}\/icon-512\.png$/.test(value)) return '';
+    try {
+      const base = new URL(document.baseURI);
+      const url = new URL(value, base);
+      return base.origin === location.origin && url.origin === location.origin &&
+        base.pathname.endsWith('/') && url.pathname.startsWith(base.pathname) ? url.href : '';
+    } catch (_) { return ''; }
+  }
+  function validPublic(value) {
+    if (!object(value) || value.api_version !== 1 || !object(value.effective)) return false;
+    const e = value.effective;
+    return typeof e.active === 'boolean' && nullableString(e.name) && typeof e.revision === 'string' &&
+      (e.icon_512 === null || !!assetURL(e.icon_512));
+  }
+  function validManagement(value) {
+    return validPublic(value) && object(value.config) &&
+      ['can_manage', 'can_upload', 'provider_available', 'name_supported'].every(k => typeof value[k] === 'boolean') &&
+      typeof value.config.enabled === 'boolean' && typeof value.config.manages_instance_name === 'boolean' &&
+      nullableString(value.config.instance_name);
+  }
+  const hasBootstrap = window.__HERMES_INSTANCE_BRANDING__ !== undefined;
+  let shared = validPublic(window.__HERMES_INSTANCE_BRANDING__) ? window.__HERMES_INSTANCE_BRANDING__ : null;
+  let management = null;
+  let etag = null;
+  let busy = false;
+  let activeWrite = null;
+  let configureResolve = null;
+  let configureRegistered = false;
+  let readEpoch = 0;
+  let readError = false;
+  let saveMessage = '';
+  let unknownWriteOutcome = false;
+  let draft = null;
+  let draftDirty = false;
+  let previewURL = '';
+  const sharedActive = () => shared?.effective.active === true;
+  const endpoint = (suffix = '') => new URL('api/instance-branding' + suffix, document.baseURI);
+  const sharedLogo = () => sharedActive() ? assetURL(shared.effective.icon_512) : '';
+  function ensureDraft() {
+    if ((!draft || !draftDirty) && management) draft = {name: management.config.instance_name || '',
+      adopt: management.config.manages_instance_name, enabled: management.config.enabled, file: null};
+  }
+  async function readShared() {
+    if (busy) return;
+    const epoch = ++readEpoch;
+    etag = null;
+    try {
+      const response = await fetch(endpoint(), {cache: 'no-store', credentials: 'same-origin'});
+      if (epoch !== readEpoch) return;
+      if (response.status === 404 && !hasBootstrap && !management) { readError = false; return; }
+      if (!response.ok) throw new Error('unavailable');
+      const value = await response.json();
+      if (epoch !== readEpoch) return;
+      if (!validManagement(value)) throw new Error('invalid');
+      management = value;
+      shared = {api_version: 1, effective: value.effective};
+      etag = response.headers.get('ETag');
+      readError = false;
+      ensureDraft();
+      if (unknownWriteOutcome) {
+        saveMessage = 'Settings refreshed. Your earlier change may already be live. Your draft is kept; review it before saving.';
+        unknownWriteOutcome = false;
+      } else if (saveMessage) saveMessage = 'Current shared settings refreshed. Your draft is kept; review it before saving.';
+    } catch (_) {
+      if (epoch !== readEpoch) return;
+      readError = true;
+    } finally {
+      if (epoch === readEpoch) { applyAll(); rebuildPicker(); }
+    }
+  }
+  async function postShared(patch, image = false, operation) {
+    const match = etag;
+    etag = null; // Unknown outcomes must be read explicitly, never replayed.
+    const headers = {'Content-Type': image ? 'image/png' : 'application/json', 'If-Match': match};
+    const token = window.__HERMES_CONFIG__?.csrfToken;
+    if (token) headers['X-Hermes-CSRF-Token'] = token;
+    const timeout = setTimeout(() => {
+      operation.controller.abort();
+    }, image ? 60000 : 20000);
+    try {
+      const response = await fetch(endpoint(image ? '/image' : ''), {
+        method: 'POST', credentials: 'same-origin', cache: 'no-store', headers,
+        body: image ? patch : JSON.stringify(patch), signal: operation.controller.signal
+      });
+      if (operation.cancelled || operation.controller.signal.aborted) throw new Error('cancelled');
+      if (!response.ok) throw new Error(response.status === 412 ?
+        'Changed elsewhere. Refresh shared settings, review your draft, then save again.' :
+        'Save could not be confirmed. Refresh shared settings before trying again.');
+      const value = await response.json();
+      if (operation.cancelled || operation.controller.signal.aborted) throw new Error('cancelled');
+      if (!validManagement(value)) throw new Error('invalid');
+      management = value;
+      shared = {api_version: 1, effective: value.effective};
+      window.__HERMES_INSTANCE_BRANDING__ = shared;
+      etag = response.headers.get('ETag');
+      applyAll();
+    } finally { clearTimeout(timeout); }
+  }
+  async function writeShared(reset = false) {
+    if (busy || !management?.can_manage || !etag) return;
+    ensureDraft();
+    const pending = {...draft};
+    if (!reset && pending.file && (!management.can_upload || !management.provider_available)) return;
+    if (!reset && pending.enabled && !management.config.enabled &&
+        !window.confirm('Enable shared branding? The name and image will be public for all devices.')) return;
+    if (reset && !window.confirm('Reset shared images and the branding-owned name? Personal browser images are retained. The page will reload.')) return;
+    ++readEpoch;
+    busy = true;
+    const operation = {controller: new AbortController(), cancelled: false, imageSaved: false};
+    activeWrite = operation;
+    saveMessage = 'Saving…';
+    rebuildPicker();
+    try {
+      if (!reset && pending.file) {
+        await postShared(pending.file, true, operation);
+        if (operation.cancelled) return;
+        operation.imageSaved = true;
+        draft.file = null;
+        clearPreview();
+        if (!etag || !management.can_manage) throw new Error('read required');
+      }
+      await postShared(reset ? {action: 'reset'} : {
+        instance_name: pending.name, manages_instance_name: pending.adopt, enabled: pending.enabled
+      }, false, operation);
+      if (operation.cancelled) return;
+      draft = null;
+      draftDirty = false;
+      clearPreview();
+      // Core owns the complete initial shell (title owners, manifest/Apple links,
+      // notification metadata). Refresh once after the whole Save, not per HTTP step.
+      location.reload();
+    } catch (error) {
+      if (operation.cancelled) return;
+      etag = null;
+      saveMessage = (operation.imageSaved ? 'Image saved; the remaining changes could not be confirmed. ' : '') +
+        (error.message.startsWith('Changed elsewhere') ? error.message :
+          'Save could not be confirmed. Refresh shared settings before trying again.');
+    } finally {
+      if (activeWrite === operation) {
+        activeWrite = null;
+        busy = false;
+        rebuildPicker();
+      }
+    }
+  }
+  function clearPreview() {
+    if (previewURL) URL.revokeObjectURL(previewURL);
+    previewURL = '';
+  }
+
   let observer = null;
   let picker = null;
   let lastAnchor = null;
+  let repositionFrame = 0;
+  let repositionStartedAt = 0;
+  let repositionDeadline = 0;
+  let previousAnchorRect = null;
+  let stableAnchorFrames = 0;
+  let requestedFocusKey = null;
+  let requestedFocusFallback = null;
+
+  function requestFocus(key, fallback = null) {
+    requestedFocusKey = key;
+    requestedFocusFallback = fallback;
+  }
 
   // ── storage helpers ──────────────────────────────────────────────────────
   function getLogo() {
@@ -105,7 +252,7 @@
     const nativeSvg = container.querySelector(':scope > svg');
     let img = container.querySelector(':scope > img.hwx-branding-logo-img');
 
-    if (dataUrl && isDataImage(dataUrl)) {
+    if (dataUrl && (isDataImage(dataUrl) || dataUrl === sharedLogo())) {
       // Compare against the live <img> src rather than stashing the full ≤512KB
       // data-URL in a DOM dataset attribute (cheaper, and no giant attribute write
       // on every rAF-coalesced re-render pass).
@@ -129,7 +276,7 @@
   }
 
   function applyLogos() {
-    const dataUrl = getLogo();
+    const dataUrl = sharedActive() ? sharedLogo() : getLogo();
     LOGO_CONTAINERS.forEach(({ sel, size }) => {
       document.querySelectorAll(sel).forEach((container) => applyLogoToContainer(container, size, dataUrl));
     });
@@ -148,7 +295,7 @@
   function applyFavicon() {
     const head = document.head || document.getElementsByTagName('head')[0];
     if (!head) return;
-    const dataUrl = getFavicon();
+    const dataUrl = sharedActive() ? '' : getFavicon();
     let injected = head.querySelector('link[data-hwx-branding-favicon="1"]');
 
     if (dataUrl && isDataImage(dataUrl)) {
@@ -221,15 +368,39 @@
 
   // ── picker popover ─────────────────────────────────────────────────────────
   function closePicker() {
+    if (busy && activeWrite) {
+      const operation = activeWrite;
+      operation.cancelled = true;
+      operation.controller.abort();
+      saveMessage = operation.imageSaved
+        ? 'Image saved. Closed before the other changes were confirmed; they may already be live.'
+        : 'Closed before the change was confirmed. It may already be live.';
+      unknownWriteOutcome = true;
+      activeWrite = null;
+      busy = false;
+      etag = null;
+      ++readEpoch;
+    }
     if (picker) { picker.remove(); picker = null; }
+    if (repositionFrame) window.cancelAnimationFrame(repositionFrame);
+    repositionFrame = 0; previousAnchorRect = null; stableAnchorFrames = 0;
+    if (configureResolve) { const finish = configureResolve; configureResolve = null; finish(); }
+    window.removeEventListener('resize', reposition);
     document.removeEventListener('pointerdown', outside, true);
     document.removeEventListener('keydown', esc, true);
+    requestedFocusKey = null;
+    requestedFocusFallback = null;
     // restore focus to the trigger the picker was opened from (a11y)
     if (lastAnchor && typeof lastAnchor.focus === 'function') { try { lastAnchor.focus(); } catch (_) {} }
     lastAnchor = null;
   }
-  function outside(ev) { if (picker && !picker.contains(ev.target)) closePicker(); }
-  function esc(ev) { if (ev.key === 'Escape') closePicker(); }
+  function outside(ev) { if (!busy && picker && !picker.contains(ev.target)) closePicker(); }
+  function esc(ev) {
+    if (ev.key === 'Escape') {
+      ev.preventDefault(); ev.stopPropagation();
+      closePicker();
+    }
+  }
 
   function makeSection(labelText, currentValue, kind, maxDim, maxBytes) {
     const section = document.createElement('div');
@@ -271,7 +442,12 @@
     uploadBtn.type = 'button';
     uploadBtn.className = 'hwx-branding-btn';
     uploadBtn.textContent = currentValue ? 'Change…' : 'Upload…';
-    uploadBtn.addEventListener('click', () => input.click());
+    uploadBtn.setAttribute('aria-label', `${currentValue ? 'Change' : 'Upload'} personal ${kind}`);
+    uploadBtn.dataset.focusKey = `personal-${kind}-upload`;
+    uploadBtn.addEventListener('click', () => {
+      requestFocus(uploadBtn.dataset.focusKey);
+      input.click();
+    });
 
     input.addEventListener('change', () => {
       const f = input.files && input.files[0];
@@ -296,7 +472,11 @@
       clearBtn.type = 'button';
       clearBtn.className = 'hwx-branding-btn hwx-branding-btn--clear';
       clearBtn.textContent = 'Remove';
+      clearBtn.setAttribute('aria-label', `Remove personal ${kind}`);
+      clearBtn.dataset.focusKey = `personal-${kind}-remove`;
+      clearBtn.dataset.focusFallback = `personal-${kind}-upload`;
       clearBtn.addEventListener('click', () => {
+        requestFocus(clearBtn.dataset.focusKey, clearBtn.dataset.focusFallback);
         if (kind === 'favicon') setFavicon(''); else setLogo('');
         rebuildPicker();
       });
@@ -306,59 +486,198 @@
     return section;
   }
 
+  function sharedSection() {
+    const section = document.createElement('section');
+    section.className = 'hwx-branding-section';
+    const heading = document.createElement('strong');
+    heading.textContent = 'Shared instance'; section.appendChild(heading);
+    const info = document.createElement('p'); section.appendChild(info);
+    if (!management.can_manage) {
+      info.textContent = 'Turn on WebUI password protection and sign in as owner to change shared branding.';
+      return section;
+    }
+    ensureDraft();
+    info.textContent = management.provider_available ? 'Shared branding applies to all devices when enabled. Upload happens only when you save.' :
+      "Shared branding isn't active on this server.";
+    const disabled = busy || !etag;
+    const providerMissing = !management.provider_available;
+    function button(text, action, unavailable = false) {
+      const btn = document.createElement('button');
+      btn.type = 'button'; btn.className = 'hwx-branding-btn'; btn.textContent = text;
+      btn.disabled = busy || unavailable;
+      btn.addEventListener('click', action); section.appendChild(btn); return btn;
+    }
+    const nameLabel = document.createElement('label'); nameLabel.textContent = 'Instance name';
+    const name = document.createElement('input');
+    name.id = 'hwxSharedName'; name.type = 'text'; name.maxLength = 80; name.value = draft.name;
+    name.disabled = disabled || providerMissing || !management.name_supported;
+    name.addEventListener('input', () => { draft.name = name.value; draftDirty = true; });
+    nameLabel.appendChild(name); section.appendChild(nameLabel);
+    const adoptLabel = document.createElement('label'); adoptLabel.className = 'hwx-branding-checkbox-row';
+    const adopt = document.createElement('input'); adopt.type = 'checkbox'; adopt.checked = draft.adopt;
+    adopt.disabled = name.disabled;
+    adopt.addEventListener('change', () => { draft.adopt = adopt.checked; draftDirty = true; });
+    adoptLabel.append(adopt, document.createTextNode(' Remove this name when sharing is turned off or reset'));
+    section.appendChild(adoptLabel);
+    const preview = document.createElement('div'); preview.className = 'hwx-branding-preview-row';
+    const current = previewURL || sharedLogo();
+    if (current) {
+      const img = document.createElement('img'); img.className = 'hwx-branding-preview-logo';
+      img.src = current; img.alt = draft.file ? 'Prepared shared image' : 'Current shared image'; preview.appendChild(img);
+    }
+    const imageState = document.createElement('span');
+    imageState.textContent = `Shared image: ${draft.file ? 'Image ready to save' : management.config.image_revision ? 'Image set' : 'None'}`;
+    preview.appendChild(imageState); section.appendChild(preview);
+    const input = document.createElement('input');
+    input.type = 'file'; input.accept = 'image/png'; input.hidden = true;
+    input.dataset.sharedImage = '1';
+    input.disabled = disabled || providerMissing || !management.can_upload;
+    input.addEventListener('change', () => {
+      const file = input.files?.[0]; if (!file) return;
+      if (file.type !== 'image/png' || file.size > 2 * 1024 * 1024) { setStatus('Choose a PNG up to 2 MB.'); input.value = ''; return; }
+      clearPreview();
+      draft.file = file; draftDirty = true;
+      if (typeof URL.createObjectURL === 'function') previewURL = URL.createObjectURL(file);
+      rebuildPicker();
+    });
+    const upload = button('Upload…', () => {
+      requestFocus('shared-image-upload');
+      input.click();
+    }, input.disabled);
+    upload.setAttribute('aria-label', 'Upload shared image');
+    upload.dataset.focusKey = 'shared-image-upload';
+    section.appendChild(input);
+    const limits = document.createElement('p'); limits.textContent = 'Square PNG, 512–2048 px, max 2 MB'; section.appendChild(limits);
+    if (!management.can_upload && management.provider_available) {
+      const note = document.createElement('p');
+      note.textContent = 'Image import unavailable. Install the optional image dependency in the WebUI environment; existing images and names remain available.';
+      section.appendChild(note);
+    }
+    const enableLabel = document.createElement('label');
+    const enable = document.createElement('input'); enable.type = 'checkbox'; enable.checked = draft.enabled;
+    enable.dataset.sharedEnabled = '1'; enable.dataset.focusKey = 'shared-enabled';
+    enable.disabled = disabled || (providerMissing && !management.config.enabled);
+    enable.addEventListener('change', () => { draft.enabled = enable.checked; draftDirty = true; });
+    enableLabel.className = 'hwx-branding-checkbox-row';
+    enableLabel.append(enable, document.createTextNode(' Enable sharing')); section.appendChild(enableLabel);
+    const reloadNote = document.createElement('p');
+    reloadNote.textContent = 'Save, disable, or reset reloads this page. Save other unfinished work first.'; section.appendChild(reloadNote);
+    const save = button('Save', () => writeShared(), disabled || providerMissing || (!!draft.file && !management.can_upload));
+    save.dataset.focusKey = 'shared-save';
+    save.classList.add('hwx-branding-btn--primary');
+    const status = document.createElement('div'); status.className = 'hwx-branding-save-status';
+    status.setAttribute('role', 'status'); status.textContent = saveMessage;
+    status.classList.toggle('hwx-branding-save-status--error', !busy && !etag); section.appendChild(status);
+    if (!etag && !readError) button('Refresh shared settings', readShared);
+    if (providerMissing && management.config.enabled) button('Disable sharing', () => {
+      writeSharedDisabled();
+    }, disabled);
+    const destructive = document.createElement('div'); destructive.className = 'hwx-branding-destructive';
+    section.appendChild(destructive);
+    const reset = button('Reset shared branding…', () => writeShared(true), disabled);
+    reset.classList.add('hwx-branding-btn--clear');
+    destructive.appendChild(reset);
+    return section;
+  }
+  async function writeSharedDisabled() {
+    if (busy || !etag || !management?.can_manage) return;
+    if (!window.confirm('Disable shared branding? The page will reload.')) return;
+    if (draft) { draft.enabled = false; draftDirty = true; }
+    busy = true; ++readEpoch;
+    const operation = {controller: new AbortController(), cancelled: false, imageSaved: false};
+    activeWrite = operation;
+    saveMessage = 'Saving…';
+    rebuildPicker();
+    try {
+      await postShared({enabled: false}, false, operation);
+      if (!operation.cancelled) location.reload();
+    } catch (_) {
+      if (!operation.cancelled) {
+        etag = null;
+        saveMessage = 'Save could not be confirmed. Refresh shared settings before trying again.';
+      }
+    } finally {
+      if (activeWrite === operation) {
+        activeWrite = null;
+        busy = false;
+        rebuildPicker();
+      }
+    }
+  }
   function buildPickerBody() {
     const frag = document.createDocumentFragment();
-
-    const title = document.createElement('div');
-    title.className = 'hwx-branding-title';
-    title.textContent = 'Custom Branding';
-    frag.appendChild(title);
-
-    frag.appendChild(makeSection('Logo', getLogo(), 'logo', LOGO_MAX_DIM, LOGO_MAX_BYTES));
-    frag.appendChild(makeSection('Favicon', getFavicon(), 'favicon', FAVICON_MAX_DIM, FAVICON_MAX_BYTES));
-
-    const status = document.createElement('div');
-    status.className = 'hwx-branding-status';
-    status.id = 'hwxBrandingStatus';
-    // role="status" (implicit aria-live="polite") so the "Couldn't save — storage
-    // full." message is announced to screen-reader users, not just shown visually.
-    status.setAttribute('role', 'status');
-    frag.appendChild(status);
-
+    const title = document.createElement('div'); title.className = 'hwx-branding-title';
+    const label = document.createElement('span'); label.textContent = 'Custom Branding'; title.appendChild(label);
+    const close = document.createElement('button');
+    close.type = 'button'; close.className = 'hwx-branding-btn hwx-branding-close'; close.textContent = '×';
+    close.setAttribute('aria-label', 'Close'); close.addEventListener('click', closePicker);
+    title.appendChild(close); frag.appendChild(title);
+    if (management) frag.appendChild(sharedSection());
+    if (readError) {
+      const retry = document.createElement('div');
+      const note = document.createElement('p'); note.setAttribute('role', 'status');
+      note.textContent = "Shared branding isn't available right now."; retry.appendChild(note);
+      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'hwx-branding-btn';
+      btn.textContent = 'Retry'; btn.disabled = busy; btn.addEventListener('click', readShared); retry.appendChild(btn);
+      frag.appendChild(retry);
+    }
+    if (sharedActive()) {
+      const note = document.createElement('p'); note.className = 'hwx-branding-personal-note';
+      note.textContent = 'Personal images are paused while sharing is active and are kept on this browser.';
+      frag.appendChild(note);
+    } else {
+      if (management) {
+        const heading = document.createElement('strong');
+        heading.className = 'hwx-branding-personal-heading';
+        heading.textContent = 'Personal images (this browser only)';
+        frag.appendChild(heading);
+      }
+      frag.appendChild(makeSection('Logo', getLogo(), 'logo', LOGO_MAX_DIM, LOGO_MAX_BYTES));
+      frag.appendChild(makeSection('Favicon', getFavicon(), 'favicon', FAVICON_MAX_DIM, FAVICON_MAX_BYTES));
+    }
+    const status = document.createElement('div'); status.className = 'hwx-branding-status';
+    status.id = 'hwxBrandingStatus'; status.setAttribute('role', 'status'); frag.appendChild(status);
     return frag;
   }
-
+  function focusPicker() {
+    const target = picker?.querySelector('input[type=text]:not(:disabled), .hwx-branding-section button:not(:disabled)') || picker?.querySelector('button');
+    try { target?.focus(); } catch (_) {}
+  }
   function rebuildPicker() {
     if (!picker) return;
-    picker.textContent = '';
-    picker.appendChild(buildPickerBody());
-    // Any rebuild destroys the control the user just activated (Upload/Remove),
-    // dropping keyboard focus to <body>. Restore it to the first control so a
-    // keyboard user stays inside the dialog. Centralized here so every call-site
-    // (upload + remove) is covered.
-    const firstBtn = picker.querySelector('button');
-    if (firstBtn) { try { firstBtn.focus(); } catch (_) {} }
+    const active = document.activeElement;
+    const focused = picker.contains(active);
+    const focusKey = (focused && active.dataset?.focusKey) || requestedFocusKey;
+    const fallbackKey = (focused && active.dataset?.focusFallback) || requestedFocusFallback;
+    picker.textContent = ''; picker.appendChild(buildPickerBody());
+    position(lastAnchor);
+    requestedFocusKey = null;
+    requestedFocusFallback = null;
+    if (busy) picker.focus();
+    else if (focused) {
+      const keyed = [...picker.querySelectorAll('[data-focus-key]')];
+      const replacement = focusKey && keyed.find((el) => el.dataset.focusKey === focusKey && !el.disabled);
+      const fallback = fallbackKey && keyed.find((el) => el.dataset.focusKey === fallbackKey && !el.disabled);
+      if (replacement) replacement.focus(); else if (fallback) fallback.focus(); else focusPicker();
+    } else if (focusKey || fallbackKey) {
+      const keyed = [...picker.querySelectorAll('[data-focus-key]')];
+      const replacement = focusKey && keyed.find((el) => el.dataset.focusKey === focusKey && !el.disabled);
+      const fallback = fallbackKey && keyed.find((el) => el.dataset.focusKey === fallbackKey && !el.disabled);
+      if (replacement) replacement.focus(); else if (fallback) fallback.focus();
+    }
   }
-
   function openPicker(anchor) {
     closePicker();
     lastAnchor = anchor || null;
-    picker = document.createElement('div');
-    picker.className = 'hwx-branding-picker';
-    picker.setAttribute('role', 'dialog');
-    // Light-dismiss popover (outside-click / Esc closes it); we don't trap Tab,
-    // so don't claim aria-modal — that would tell a screen reader focus is
-    // trapped when it isn't.
-    picker.setAttribute('aria-label', 'Custom Branding');
-    picker.setAttribute('tabindex', '-1');
-    picker.appendChild(buildPickerBody());
-    document.body.appendChild(picker);
-    position(anchor);
+    picker = document.createElement('div'); picker.className = 'hwx-branding-picker';
+    picker.setAttribute('role', 'dialog'); picker.setAttribute('aria-label', 'Custom Branding');
+    // Light dismiss; no aria-modal claim because Tab can leave the picker.
+    picker.setAttribute('tabindex', '-1'); picker.appendChild(buildPickerBody());
+    document.body.appendChild(picker); position(anchor); focusPicker();
+    readShared();
+    window.addEventListener('resize', reposition);
     document.addEventListener('pointerdown', outside, true);
     document.addEventListener('keydown', esc, true);
-    // move focus into the dialog on open (first focusable, else the dialog)
-    const focusTarget = picker.querySelector('button, input, [tabindex]') || picker;
-    try { focusTarget.focus(); } catch (_) {}
   }
 
   function setStatus(msg) {
@@ -366,8 +685,42 @@
     if (s) s.textContent = msg || '';
   }
 
+  function reposition() {
+    if (!picker) return;
+    if (!lastAnchor) { position(null); return; }
+    // Responsive Settings can move its Configure button after the resize event
+    // while the panel finishes reflowing. Follow its rect briefly, then stop
+    // after the geometry has settled so the popover does not keep a stale x/y.
+    repositionStartedAt = Date.now();
+    repositionDeadline = Date.now() + 1200;
+    previousAnchorRect = null;
+    stableAnchorFrames = 0;
+    if (!repositionFrame) repositionFrame = window.requestAnimationFrame(trackPosition);
+  }
+  function trackPosition() {
+    repositionFrame = 0;
+    if (!picker) return;
+    position(lastAnchor);
+    const anchorRect = lastAnchor?.getBoundingClientRect();
+    const current = anchorRect && {
+      left: anchorRect.left, top: anchorRect.top,
+      right: anchorRect.right, bottom: anchorRect.bottom,
+      width: anchorRect.width, height: anchorRect.height
+    };
+    const unchanged = current && previousAnchorRect &&
+      Object.keys(current).every((key) => Math.abs(current[key] - previousAnchorRect[key]) < 0.25);
+    stableAnchorFrames = unchanged ? stableAnchorFrames + 1 : 0;
+    previousAnchorRect = current;
+    if ((Date.now() - repositionStartedAt < 500 || stableAnchorFrames < 3) && Date.now() < repositionDeadline) {
+      repositionFrame = window.requestAnimationFrame(trackPosition);
+    } else {
+      previousAnchorRect = null;
+      stableAnchorFrames = 0;
+    }
+  }
   function position(anchor) {
-    if (!picker || !anchor) return;
+    if (!picker) return;
+    if (!anchor) { picker.style.left = Math.max(8, (window.innerWidth - (picker.offsetWidth || 360)) / 2) + 'px'; picker.style.top = '8px'; return; }
     const r = anchor.getBoundingClientRect();
     const w = picker.offsetWidth || 240;
     let left = r.left;
@@ -377,11 +730,27 @@
     let top = r.bottom + 6;
     const h = picker.offsetHeight || 0;
     if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
-    picker.style.top = top + 'px';
+    picker.style.top = Math.min(top, Math.max(8, window.innerHeight - h - 8)) + 'px';
   }
 
+  const wired = new WeakMap();
   function wireClick(container) {
-    if (!container || container.dataset.hwxBrandingWired) return;
+    if (!container) return;
+    const allowed = management?.can_manage !== false && (!sharedActive() || management?.can_manage === true) &&
+      !(configureRegistered && container.matches('.empty-logo'));
+    const old = wired.get(container);
+    if (!allowed) {
+      if (old) {
+        container.removeEventListener('click', old.open); container.removeEventListener('keydown', old.key);
+        for (const [key, value] of Object.entries(old.attrs)) {
+          if (value === null) container.removeAttribute(key); else container.setAttribute(key, value);
+        }
+        delete container.dataset.hwxBrandingWired; wired.delete(container);
+      }
+      return;
+    }
+    if (old) return;
+    const attrs = Object.fromEntries(['style', 'title', 'aria-hidden', 'role', 'tabindex', 'aria-label'].map(k => [k, container.getAttribute(k)]));
     container.dataset.hwxBrandingWired = '1';
     container.style.cursor = 'pointer';
     // The titlebar is a PWA drag region (core .app-titlebar sets
@@ -390,18 +759,18 @@
     // never opens (core does the same for its own titlebar buttons).
     container.style.setProperty('-webkit-app-region', 'no-drag');
     container.style.setProperty('app-region', 'no-drag');
-    container.title = 'Click to set a custom logo / favicon';
+    container.title = 'Configure Custom Branding';
     // a11y: the core mark is aria-hidden with no keyboard role. Make our edit
     // affordance reachable by keyboard + screen readers once we own the click.
     container.removeAttribute('aria-hidden');
     if (!container.hasAttribute('role')) container.setAttribute('role', 'button');
     if (!container.hasAttribute('tabindex')) container.setAttribute('tabindex', '0');
-    container.setAttribute('aria-label', 'Set a custom logo or favicon');
+    container.setAttribute('aria-label', 'Configure Custom Branding');
     const open = (ev) => { ev.preventDefault(); ev.stopPropagation(); openPicker(container); };
     container.addEventListener('click', open);
-    container.addEventListener('keydown', (ev) => {
-      if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Spacebar') open(ev);
-    });
+    const key = (ev) => { if (ev.key === 'Enter' || ev.key === ' ' || ev.key === 'Spacebar') open(ev); };
+    container.addEventListener('keydown', key);
+    wired.set(container, {open, key, attrs});
   }
 
   // ── observe re-renders ─────────────────────────────────────────────────────
@@ -425,9 +794,8 @@
     const haveLogo = document.querySelector('.app-titlebar-icon') || document.querySelector('.empty-logo');
     if (haveLogo || document.getElementById('messages')) {
       startObserver();
-      applyAll();
       window.HermesCustomBrandingExtension = {
-        version: '0.1.0',
+        version: '0.2.1',
         getLogo: getLogo,
         getFavicon: getFavicon,
         // setLogo/setFavicon gate the value internally (isDataImage) and return
@@ -436,8 +804,22 @@
         setFavicon: (dataUrl) => setFavicon(dataUrl),
         clearLogo: () => setLogo(''),
         clearFavicon: () => setFavicon(''),
-        refresh: applyAll
+        refresh: applyAll,
+        open: () => openPicker(null)
       };
+      try {
+        const handle = window.hermesExt?.register?.(EXT);
+        if (typeof handle?.settings?.registerConfigure === 'function') {
+          const unregister = handle.settings.registerConfigure((ctx) => new Promise((resolve) => {
+            const opener = ctx?.opener;
+            openPicker(opener instanceof Element && opener.isConnected ? opener : null);
+            configureResolve = resolve;
+          }));
+          configureRegistered = typeof unregister === 'function';
+        }
+      } catch (_) { /* Legacy core keeps the titlebar picker. */ }
+      applyAll();
+      if (hasBootstrap) readShared();
       return true;
     }
     if (attempt < 80) { setTimeout(() => install(attempt + 1), 150); return false; }
