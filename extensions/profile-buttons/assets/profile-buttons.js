@@ -541,6 +541,8 @@
     let pending = '';
     let transition = null;
     let profileChange = null;
+    let cancellableProfile = null;
+    let cancellableCreate = null;
     let handoffTarget = '';
     let waitStartedAt = 0;
     let renderedKey = '';
@@ -1067,7 +1069,7 @@
     }
 
     function canLeaveWait() {
-      return longWait() && !creatingSession() && !nativeBusy();
+      return longWait() && ((!creatingSession() && !nativeBusy()) || transition?.canCancel());
     }
 
     const sessionStorageKey = name => `lastSession:${name}`;
@@ -1081,6 +1083,21 @@
     const nextGeneration = gen => gen === null ? null : gen + 1;
     const loadingSession = () => typeof _loadingSessionId !== 'undefined' && !!_loadingSessionId;
     const creatingSession = () => typeof _newSessionInFlight !== 'undefined' && !!_newSessionInFlight;
+    // Only the two native requests explicitly claimed by this extension get
+    // a signal. Native navigation and unrelated requests remain untouched.
+    const hostApi = api;
+    api = function (path, opts = {}) {
+      const claim = path === '/api/profile/switch' ? cancellableProfile :
+        path === '/api/session/new' ? cancellableCreate : null;
+      if (!claim || transition !== claim.operation || opts.signal || opts.method !== 'POST') return hostApi.call(this, path, opts);
+      let body;
+      try { body = JSON.parse(opts.body); } catch (_) { /* Not an owned JSON request. */ }
+      if (path === '/api/profile/switch' ? switchGeneration() !== claim.generation || body?.name !== claim.name
+          : !claim.operation.calling || body?.profile !== claim.name) return hostApi.call(this, path, opts);
+      claim.inFlight = true;
+      return Promise.resolve(hostApi.call(this, path, {...opts, signal: claim.controller.signal}))
+        .finally(() => { claim.inFlight = false; });
+    };
     const ownsSession = (session, name) => !!session && (sessionProfile(session) === name ||
       (sessionProfile(session) === 'default' && (data?.profiles || []).some(p => p?.name === name && p.is_default === true)));
 
@@ -1377,6 +1394,8 @@
     }
 
     async function choose(name) {
+      if (longWait() && name === transition?.from && transition.cancelEarly()) return;
+      if (longWait() && transition?.cancel(name)) return;
       const interrupt = canLeaveWait();
       if ((!interrupt && (busy() || loadingSession() || creatingSession())) ||
           name === activeProfile() || typeof switchToProfile !== 'function') return;
@@ -1388,7 +1407,35 @@
       let expectedLoad = loadGeneration();
       let expectedSwitch = switchGeneration();
       let lastMounted = source;
-      const operation = {creation: null, calling: false};
+      const operation = {from, creation: null, calling: false, controller: new AbortController(), cancelled: false};
+      operation.canCancel = () => !operation.cancelled && [cancellableProfile, cancellableCreate]
+        .some(claim => claim?.operation === operation && claim.inFlight);
+      operation.cancel = next => {
+        if (transition !== operation || !operation.canCancel()) return false;
+        operation.cancelled = true;
+        operation.next = next;
+        operation.priorToast = document.getElementById('toast')?.firstChild;
+        waitStartedAt = Date.now();
+        pending = next;
+        const reason = new Error('profile-buttons:cancelled');
+        reason.name = 'AbortError';
+        operation.controller.abort(reason);
+        sync();
+        return true;
+      };
+      operation.cancelEarly = () => {
+        if (transition !== operation || currentSession() !== source || !isReady(source) ||
+            !ownsSession(source, from) || activeProfile() !== from || loadingSession() ||
+            creatingSession() || nativeBusy() || profileChange) return false;
+        transition = null;
+        pending = '';
+        handoff = false;
+        handoffTarget = '';
+        draftOwner = null;
+        setText(status, 'active', from);
+        sync();
+        return true;
+      };
       operation.acceptCreation = () => {
         if (loadGeneration() === nextGeneration(expectedLoad)) expectedLoad = nextGeneration(expectedLoad);
       };
@@ -1409,6 +1456,7 @@
       };
       const changeProfile = async profile => {
         const flight = profileChange = {};
+        const claim = cancellableProfile = {operation, name: profile, generation: nextGeneration(expectedSwitch), controller: operation.controller};
         try {
           const request = switchForExistingChat(profile);
           expectedSwitch = nextGeneration(expectedSwitch);
@@ -1431,6 +1479,7 @@
           }
           return changed;
         } finally {
+          if (cancellableProfile === claim) cancellableProfile = null;
           // A late rollback can briefly finish under the old cookie before
           // repairing the newer chat's profile. Keep that handoff protected
           // across both native calls, but never wait here for transcript IO.
@@ -1547,9 +1596,17 @@
           // Only a successful list may establish that no usable chat exists.
           if (typeof newSession !== 'function') throw NAVIGATION_FAILED;
           const workspaceVisible = typeof _workspacePanelMode !== 'undefined' && _workspacePanelMode !== 'closed';
-          const opening = newSession(false, {awaitWorkspaceLoad: workspaceVisible, worktree: false});
-          operation.creation = typeof _newSessionInFlight !== 'undefined' ? _newSessionInFlight : null;
-          await opening;
+          const claim = cancellableCreate = {operation, name, controller: operation.controller};
+          try {
+            operation.calling = true;
+            const opening = newSession(false, {awaitWorkspaceLoad: workspaceVisible, worktree: false});
+            operation.creation = typeof _newSessionInFlight !== 'undefined' ? _newSessionInFlight : null;
+            operation.calling = false;
+            await opening;
+          } finally {
+            operation.calling = false;
+            if (cancellableCreate === claim) cancellableCreate = null;
+          }
           if (!atSource() && ownsSession(currentSession(), name) && loadGeneration() === nextGeneration(expectedLoad)) {
             expectedLoad = nextGeneration(expectedLoad);
           }
@@ -1560,6 +1617,31 @@
         }
         setText(status, 'active', activeProfile());
       } catch (_) {
+        if (operation.cancelled && transition === operation) {
+          operation.controller = new AbortController();
+          const toast = document.getElementById('toast');
+          if (toast?.firstChild !== operation.priorToast && toast?.dataset.toastMessage?.includes('profile-buttons:cancelled') &&
+              typeof dismissToast === 'function') dismissToast(toast);
+          try {
+            // Headers may have applied the new cookie before an aborted body.
+            // Reconcile through native switches, never by relabeling S.
+            const actual = (await api('/api/profiles', {...sessionListOptions, timeoutMs:2500})).active;
+            if (replaced() || !atOwnedSession()) return abandoned();
+            if (!validName(actual)) throw NAVIGATION_FAILED;
+            if (actual !== activeProfile() && await changeProfile(actual) !== true) throw NAVIGATION_FAILED;
+            if (replaced() || !atOwnedSession()) return abandoned();
+            if (from !== activeProfile() && await changeProfile(from) !== true) throw NAVIGATION_FAILED;
+            if (replaced() || !atOwnedSession()) return abandoned();
+            if (!sourceSid || !await loadOwned(sourceSid, from, true)) throw NAVIGATION_FAILED;
+            failedChat = null;
+            setText(status, 'active', from);
+          } catch (_) {
+            if (transition !== operation) return;
+            failedChat = {target:name};
+            setRecoveryText(status, activeProfile());
+          }
+          return;
+        }
         if (replaced() || !atOwnedSession()) return abandoned();
         if (activeProfile() === name) {
           // Failed load/create can leave the old session mounted with its
@@ -1605,6 +1687,9 @@
         syncComposerSafety();
         pending = '';
         sync();
+        if (operation.cancelled && operation.next !== from && !failedChat) queueMicrotask(() => {
+          if (!busy() && currentSession() === lastMounted && isReady(lastMounted) && loadGeneration() === expectedLoad && activeProfile() === from) choose(operation.next);
+        });
       }
     }
 
