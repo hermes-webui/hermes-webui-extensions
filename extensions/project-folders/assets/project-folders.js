@@ -113,6 +113,9 @@
     pf_hermes_md_missing: 'No HERMES.md exists in this workspace yet. Core\'s file API only edits existing files — create the file in the workspace first (for example via a project chat), then reopen this dialog.',
     pf_hermes_md_no_session: 'Open or create a chat in the project workspace first — core\'s file API works through a session in that workspace.',
     pf_empty_group: 'No chats in this project yet.',
+    pf_no_search_matches: 'No conversations match this search.',
+    pf_searching: 'Searching…',
+    pf_hit_in_text: 'match in text',
     pf_moved_to_project: 'Moved to project',
     pf_removed_from_project: 'Removed from project',
     pf_archived_note: 'Archived — archived chats live in the classic sidebar (turn folders off to see them)',
@@ -295,7 +298,14 @@
     try {
       const input = document.getElementById('sessionSearch');
       if (!input) return;
-      state.search = (input.value || '').trim();
+      const q = (input.value || '').trim();
+      if (q !== state.search) {
+        state.search = q;
+        // core's boot/bfcache paths rewrite the box without an event: whatever
+        // the box holds now is what its next request will be issued for.
+        seenQuery = q;
+        searchSince = Date.now();
+      }
     } catch (_) {}
   }
 
@@ -367,6 +377,21 @@
         '|' + (state.titleBusy[s.session_id] ? 1 : 0));
     }
     mix('m' + state.mode + '|' + (state.search || ''));
+    // local patch: core content-search hits must invalidate the render
+    // hash — fingerprint the WHOLE hit list (ids + previews), not just
+    // count/first id, so preview-only and same-signature replacements repaint
+    try {
+      const ch = coreContentHits();
+      if (ch && ch.length) {
+        for (const x of ch) mix('h' + String(x && x.session_id || '') + '\u0001' + String(x && x.match_preview || ''));
+      } else {
+        mix('h');
+      }
+      // Attribution state changes the render too: the same (even empty) lane
+      // credited to another query vs. answered for this one switches the
+      // no-match copy, and an unattributed lane renders nothing.
+      mix('q' + (coreAnsweredForQuery() ? '1' : '0') + (hitsMeta.query == null ? 'n' : 'k'));
+    } catch (_) {}
     mix('c' + Object.keys(state.collapsed).filter(k => state.collapsed[k]).sort().join(','));
     mix('v' + Object.keys(state.visibleCounts).sort().map(k => k + ':' + state.visibleCounts[k]).join(','));
     mix('a' + (activeSid() || ''));
@@ -404,6 +429,13 @@
       // event we observe; re-sync before every data round so the folder view
       // can never keep a filter the classic list has dropped.
       syncSearchFromDom();
+      // A profile switch invalidates the attributed lane: whatever array the
+      // core holds belongs to the profile the search ran in. Review round 3,
+      // fix 3: real cores declare `const S` (static/ui.js) — lexical, never a
+      // window property — so this must read through coreS(), and the check
+      // also runs inside noteHitsReplacement() (before crediting) because
+      // runRefresh alone fires too late and would wipe the fresh answer.
+      if (noteProfileChange()) askCoreForProfile();
       const results = await Promise.allSettled([loadProjects(), loadSessions()]);
       if (results[0].status !== 'fulfilled' || results[1].status !== 'fulfilled') {
         // network hiccup — retry soon, keep the last good render; before the
@@ -507,9 +539,20 @@
         const q = (input.value || '').trim();
         if (q !== state.search) {
           state.search = q;
+          // A cleared box has no hit lane at all; a fresh query opens a new
+          // "waiting for the core's answer" window for the empty-state copy.
+          if (!q) hitsMeta = { arr: null, query: null };
+          searchSince = Date.now();
+          if (searchPendingTimer) { clearTimeout(searchPendingTimer); searchPendingTimer = 0; }
           refreshNow();
         }
       }, 120);
+      // Review round 3, fixes 1+2: the attribution hook no longer lives in
+      // an `input` listener — it wraps core's `filterSessions` (installed
+      // below), because core's tag chip and any programmatic rewrite of the
+      // box set the value and call `filterSessions()` WITHOUT an `input`
+      // event, and a clear → retype of the same query used to credit core's
+      // empty-box `[]` to the previous text.
       input.addEventListener('input', syncSearch);
       const clearBtn = document.getElementById('sessionSearchClear');
       if (clearBtn) {
@@ -521,7 +564,60 @@
         } catch (_) {}
       }
       state.search = (input.value || '').trim();
+      // Seed the attribution record: any array the core already holds at boot
+      // was fetched for the text already in the box.
+      seenQuery = state.search;
+      searchSince = Date.now();
+      try { noteHitsReplacement(); } catch (_) {}
+
+      // Review round 3, fixes 1+2: EVERY core search transition is a bare-name
+      // `filterSessions()` call — the box's inline `oninput` (index.html), the
+      // tag chip and `clearSessionSearch()` (sessions.js), the Escape path
+      // (boot.js). It is a top-level function declaration in a classic script,
+      // so it is a writable global property and those bare-name calls resolve
+      // through it at call time. The wrapper sees every search-text change
+      // BEFORE core acts on it — including changes that dispatch no `input`
+      // event (the chip). Order inside matters:
+      //   1. `noteHitsReplacement()` credits any array the core assigned for
+      //      the PREVIOUS recorded text;
+      //   2. `seenQuery` takes the current trimmed box value (empty on a
+      //      clear) — core's empty-box `[]` is then credited to '', so a
+      //      retyped query stays pending until its own fresh answer lands;
+      //      the debounced `syncSearch()` re-runs so the folder view follows
+      //      the same transition (the chip mutates no attribute it watches);
+      //   3. the original runs untouched: `this`, arguments, result.
+      const origFilter = window.filterSessions;
+      if (typeof origFilter === 'function' && !origFilter.__pfWrapped) {
+        const wrappedFilter = function () {
+          try {
+            noteHitsReplacement();
+            const q = (input.value || '').trim();
+            seenQuery = q;
+            if (q !== state.search) syncSearch();
+          } catch (_) {}
+          return origFilter.apply(this, arguments);
+        };
+        wrappedFilter.__pfWrapped = true;
+        window.filterSessions = wrappedFilter;
+      }
     }
+
+    // local patch: the core assigns _contentSearchResults from its
+    // content-search response and immediately repaints #sessionList — use
+    // that repaint (gated on a hit-signature change) as the signal to
+    // redraw the folder tree; hash guard keeps unchanged rounds free.
+    try {
+      const coreList = document.getElementById('sessionList');
+      if (coreList) {
+        new MutationObserver(() => {
+          // Attribution runs in BOTH modes. While Classic shows the list the
+          // core still assigns the hit array; a later switch to folders must
+          // not relabel that array with whatever text the box holds now.
+          const replaced = noteHitsReplacement();
+          if (replaced && state.mode === 'folders') requestRefresh(120);
+        }).observe(coreList, { childList: true });
+      }
+    } catch (_) {}
 
     // No EventSource here: core owns /api/sessions/events. We piggyback on
     // core's own sidebar refresh pipeline by wrapping window.refreshSessionList
@@ -575,6 +671,10 @@
     } catch (_) {}
     ensureToggle();
     if (state.mode === 'folders') {
+      // No relabel on mode entry: `noteHitsReplacement()` has been attributing
+      // the lane in Classic too, so a search that already settled keeps its own
+      // query, and one still in flight stays hidden until the core assigns the
+      // array it actually fetched for it.
       state.lastHash = '';
       refreshNow();
     }
@@ -582,10 +682,143 @@
 
   /* ── DOM: render (reconcile, never full-rebuild per refresh) ─────────── */
 
+  // ── local patch: core content-search integration ──────────────────────
+  // The core keeps full-text search hits in `_contentSearchResults`
+  // (global lexical binding in static/sessions.js). Before this patch the
+  // folder view filtered titles only, so the core's content lane was
+  // invisible in folders mode (search looked "broken" — one title hit max).
+  //
+  // Attribution to a query works by ARRAY IDENTITY. The core assigns a
+  // brand-new array for every accepted response (`_contentSearchResults = ...`,
+  // static/sessions.js:9171) and keeps the previous array while a new non-empty
+  // query is in flight (or after a failed one). Content — a fingerprint of
+  // session_ids + previews — cannot detect the swap: consecutive refinements of
+  // a query routinely return byte-identical hits ("tide" -> "tidewater",
+  // "Zephyrine" -> "zephyrine"), and the old array then keeps the old query,
+  // which hides the new answer. Review round 2, fix 1.
+  //   hitsMeta.query === null  → the array is unattributed: never rendered.
+  //   an empty array credited to the current query → a real zero-hit answer.
+  let hitsMeta = { arr: null, query: null };
+  // The search text as of the previous observed event — exactly the value the
+  // core's in-flight request was issued for. A replacement array is credited to
+  // this, after which the current text becomes the recorded one.
+  let seenQuery = '';
+  // Profile the attributed lane belongs to; a switch invalidates it.
+  let seenProfile = null;
+  // Review round 3, fix 3: read the active profile through coreS() (real
+  // cores keep S lexical). On a switch, KEEP the array identity so the next
+  // core assignment is still detected as a replacement, but drop the query
+  // — the previous profile's hits stay hidden while the new one is asked.
+  function coreProfileKey() {
+    const s = coreS();
+    if (!s) return null; // core without S: nothing to watch
+    try { return String(s.activeProfile || ''); } catch (_) { return null; }
+  }
+  function noteProfileChange() {
+    const prof = coreProfileKey();
+    if (prof === null) return false;
+    if (seenProfile === null) { seenProfile = prof; return false; }
+    if (prof === seenProfile) return false;
+    seenProfile = prof;
+    if (hitsMeta.arr) hitsMeta = { arr: hitsMeta.arr, query: null };
+    // Review round 4: the switch re-asks core for the active query, so the
+    // answer window must re-open. Without it a query that settled more than
+    // the fallback ago reaches the switch with an expired window, and the
+    // slot claims "Message search hasn't responded." from ~0.3 s (also
+    // announced by the role=status region) while the new profile's search is
+    // still debounced or in flight. Same reset the input path does.
+    searchSince = Date.now();
+    if (searchPendingTimer) { clearTimeout(searchPendingTimer); searchPendingTimer = 0; }
+    // repaint the moment the lane is stripped: there is no array
+    // replacement to wait for, and the poll is too slow to hide rows.
+    // requestRefresh(0) reloads the list too — refreshNow alone repaints the
+    // cached sessions, so the previous profile's TITLE matches would linger
+    // in the new profile's tree until the content answer (or core's own
+    // 6-30 s background refresh if that search fails).
+    try { state.lastHash = ''; refreshNow(); requestRefresh(0); } catch (_) {}
+    return true;
+  }
+  // Core does NOT re-run the content search on a profile switch (it clears
+  // the array only for an empty box), so a non-empty query would sit on
+  // "Searching…" to the 4 s fallback and then never show the new profile's
+  // answer. Ask core once, deferred: noteProfileChange can run inside the
+  // filterSessions wrapper, and a synchronous call would re-enter it.
+  let profileAskPending = false;
+  function askCoreForProfile() {
+    if (profileAskPending) return;
+    profileAskPending = true;
+    setTimeout(() => {
+      profileAskPending = false;
+      let q = '';
+      try { q = (document.getElementById('sessionSearch').value || '').trim(); } catch (_) { return; }
+      if (!q) return; // empty box: core owns no pending content answer
+      const f = coreFn('filterSessions');
+      if (typeof f === 'function') { try { f(); } catch (_) {} }
+    }, 0);
+  }
+  // Fix 3: when the current query started, for the "waiting for the answer"
+  // empty-state copy, plus a fallback timer so a never-answered query does not
+  // stay on "Searching…" forever.
+  let searchSince = 0;
+  let searchPendingTimer = 0;
+  const SEARCH_ANSWER_FALLBACK_MS = 4000;
+  function rawContentHits() {
+    try {
+      if (typeof _contentSearchResults === 'undefined') return null;
+      if (!Array.isArray(_contentSearchResults)) return null;
+      return _contentSearchResults;
+    } catch (_) { return null; }
+  }
+  // True when the core replaced the array; credits it to the query recorded
+  // before this event (see `seenQuery`). Profile invalidation is checked
+  // FIRST (review round 3, fix 3): a switch must strip the query from the
+  // old lane before any credit happens.
+  function noteHitsReplacement() {
+    if (noteProfileChange()) askCoreForProfile();
+    const raw = rawContentHits();
+    if (raw === hitsMeta.arr) return false;
+    hitsMeta = { arr: raw, query: seenQuery };
+    return true;
+  }
+  function coreContentHits() {
+    const hits = rawContentHits();
+    if (!hits || !hits.length) return hits;
+    const q = String(state.search || '').trim();
+    // Not attributed, attributed to another query, or not the array we
+    // attributed (in-place core mutation we have not observed yet) → hide.
+    if (!q || hitsMeta.arr !== hits || hitsMeta.query !== q) return null;
+    return hits;
+  }
+  // Has the core answered THIS query? Anything else (no array yet, array from
+  // another query, unattributed) means the answer is pending or the search
+  // failed — in both cases "no conversations match" would be a wrong answer.
+  function coreAnsweredForQuery() {
+    const q = String(state.search || '').trim();
+    if (!q) return true;
+    const raw = rawContentHits();
+    // No lane at all (older core without the binding): the title filter IS the
+    // answer, so there is nothing to wait for.
+    if (raw === null) return true;
+    return hitsMeta.arr === raw && hitsMeta.query === q;
+  }
+
+  function contentHitFor(sid) {
+    const hits = coreContentHits();
+    if (!hits || !hits.length) return null;
+    const key = String(sid || '');
+    for (let i = 0; i < hits.length; i++) {
+      const h = hits[i];
+      if (h && String(h.session_id || '') === key) return h;
+    }
+    return null;
+  }
+  // ── end local patch ───────────────────────────────────────────────────
+
   function visibleSessions() {
     const q = state.search.toLowerCase();
     if (!q) return state.sessions;
     return state.sessions.filter((s) => {
+      if (contentHitFor(s.session_id)) return true; // local patch: content hit
       const t0 = String(s.title || '').toLowerCase();
       const sid = String(s.session_id || '').toLowerCase();
       return t0.indexOf(q) !== -1 || sid.indexOf(q) !== -1;
@@ -723,7 +956,51 @@
         : L('pf_loading', 'Loading conversations…'));
       return;
     }
-    const groups = computeGroups();
+    let groups = computeGroups();
+
+    // While a query is active a zero-hit folder is misleading — its
+    // "No chats in this project yet." copy and "+ New chat here" row are
+    // false in that context — so hide zero-hit folders and say once, at
+    // the bottom, when nothing matches anywhere.
+    if (state.search) {
+      const hitGroups = [];
+      for (const g of groups) if (g.rows.length) hitGroups.push(g);
+      if (!hitGroups.length) {
+        // "No conversations match" is only a true answer once the core has
+        // answered THIS query (an empty array credited to it). Until then the
+        // request is debounced/in flight, or it failed and the lane is stale
+        // (which we hide) — so say what is actually happening (fix 3). After
+        // the fallback the query is treated as settled even if the core never
+        // answered, so the copy cannot stay provisional forever.
+        const settled = coreAnsweredForQuery()
+          || (searchSince && Date.now() - searchSince >= SEARCH_ANSWER_FALLBACK_MS);
+        if (!settled) {
+          setScrollEmpty(L('pf_searching', 'Searching…'), true);
+          if (!searchPendingTimer) {
+            searchPendingTimer = setTimeout(() => {
+              searchPendingTimer = 0;
+              // the copy depends on time, not on the snapshot, so the hash
+              // guard must be bypassed for this repaint
+              state.lastHash = '';
+              refreshNow();
+            }, SEARCH_ANSWER_FALLBACK_MS);
+          }
+        } else if (coreAnsweredForQuery()) {
+          setScrollEmpty(L('pf_no_search_matches', 'No conversations match this search.'), false);
+        } else {
+          // Review round 3 (optional copy): the core never answered this query
+          // within the fallback window — "no conversations match" would claim
+          // more than we know. Only the title filter answered here, and the
+          // message lane is silent about the rest.
+          setScrollEmpty(
+            L('pf_no_title_matches', 'No title matches.'), false,
+            L('pf_search_no_response', "Message search hasn't responded."));
+        }
+        if (focusCap) restoreFocusKey(focusCap);
+        return;
+      }
+      groups = hitGroups;
+    }
 
     if (!groups.length) {
       setScrollEmpty(L('pf_no_projects_hint', 'No conversations yet. Create a project or start a chat.'));
@@ -756,13 +1033,22 @@
   }
 
   let emptyEl = null;
-  function setScrollEmpty(msg) {
+  function setScrollEmpty(msg, pending, hint) {
     for (const [key, dom] of Array.from(groupDom)) {
       try { dom.groupEl.remove(); } catch (_) {}
       groupDom.delete(key);
     }
-    if (!emptyEl) { emptyEl = el('div', 'pf-empty'); scrollEl.appendChild(emptyEl); }
-    emptyEl.textContent = msg;
+    if (!emptyEl) {
+      emptyEl = el('div', 'pf-empty');
+      // the line announces itself when it settles (core does the same for
+      // its list-error note)
+      emptyEl.setAttribute('role', 'status');
+      emptyEl.setAttribute('aria-live', 'polite');
+      scrollEl.appendChild(emptyEl);
+    }
+    emptyEl.textContent = msg; // clears any previous hint
+    if (hint) emptyEl.appendChild(el('div', 'pf-empty-hint', hint));
+    emptyEl.classList.toggle('pf-empty--pending', !!pending);
     emptyEl.style.display = '';
   }
   function clearScrollEmpty() {
@@ -1029,6 +1315,10 @@
     title.appendChild(el('span', 'pf-row-label'));
     title.appendChild(liveDot);
     title.appendChild(attDot);
+    // local patch: snippet row for core content-search hits — a second line
+    // under the title (matches core's own .session-search-preview layout),
+    // NOT inline after the title where long text collapsed everything.
+    open.appendChild(el('span', 'pf-row-hit'));
     open.addEventListener('click', (e) => {
       e.stopPropagation();
       openSessionRow(s.session_id);
@@ -1071,7 +1361,7 @@
       }
     } catch (_) {}
 
-    const dom = { rowEl, open, title, label: title.querySelector('.pf-row-label'), liveDot, attDot, time, more };
+    const dom = { rowEl, open, title, label: title.querySelector('.pf-row-label'), hit: open.querySelector('.pf-row-hit'), liveDot, attDot, time, more };
     return dom;
   }
 
@@ -1096,6 +1386,33 @@
     if (active) dom.open.setAttribute('aria-current', 'page');
     else dom.open.removeAttribute('aria-current');
     dom.open.title = s.title || s.session_id;
+    // local patch: surface core content-search hits — the core's
+    // match_preview is plain whitespace-normalised text (no <<< >>>
+    // markers); render it unmodified, highlight the match with core's
+    // own helper when available, and keep the FULL preview in the tooltip.
+    try {
+      const hit = contentHitFor(s.session_id);
+      if (hit) {
+        const prev = String(hit.match_preview || '').replace(/\s+/g, ' ').trim();
+        dom.hit.textContent = '';
+        if (prev) {
+          const hl = coreFn('_appendHighlightedText');
+          let marked = false;
+          if (hl) {
+            try { hl(dom.hit, prev, String(state.search || ''), 'session-search-hit session-search-hit-preview'); marked = true; }
+            catch (_) { marked = false; }
+          }
+          if (!marked) dom.hit.textContent = prev;
+        } else {
+          dom.hit.textContent = L('pf_hit_in_text', 'match in text');
+        }
+        dom.hit.style.display = '';
+        dom.open.title = prev ? ((s.title || s.session_id) + '\n' + prev) : dom.open.title;
+      } else if (dom.hit) {
+        dom.hit.textContent = '';
+        dom.hit.style.display = 'none';
+      }
+    } catch (_) {}
   }
 
   /* ── session actions ────────────────────────────────────────────────── */
