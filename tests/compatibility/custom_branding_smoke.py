@@ -136,6 +136,74 @@ def save_contrast_samples(page):
     return samples
 
 
+def focus_ring_pixel_samples(page, engine, evidence):
+    button = page.get_by_role("button", name="Save", exact=True)
+    page.locator("#hwxSharedName").fill("Focus ring pixel check")
+    original = page.evaluate("""() => ({
+      dark: document.documentElement.classList.contains('dark'),
+      skin: document.documentElement.getAttribute('data-skin')
+    })""")
+    skins = ("default", "terracotta", "catppuccin") if engine == "chromium" else ("default",)
+    samples = []
+
+    try:
+        for skin, dark in [(skin, False) for skin in skins] + [("default", True)]:
+            page.evaluate("""({dark, skin}) => {
+              const root = document.documentElement;
+              root.classList.toggle('dark', dark);
+              if (skin === 'default') root.removeAttribute('data-skin');
+              else root.setAttribute('data-skin', skin);
+            }""", {"dark": dark, "skin": skin})
+            page.keyboard.press("Tab")
+            button.evaluate("element => element.focus()")
+            assert button.evaluate("element => element.matches(':focus-visible')"), (
+                engine, skin, dark, "Save did not enter :focus-visible"
+            )
+            bounds = button.bounding_box()
+            assert bounds is not None
+            screenshot_path = evidence / f"{engine}-focus-{skin}-{'dark' if dark else 'light'}.png"
+            screenshot = page.screenshot(path=str(screenshot_path), animations="disabled")
+            pixels = Image.open(io.BytesIO(screenshot)).convert("RGB")
+            mid_x = round(bounds["x"] + bounds["width"] / 2)
+            mid_y = round(bounds["y"] + bounds["height"] / 2)
+            coords = {
+                "left": (round(bounds["x"] - 3), mid_y, round(bounds["x"] - 6), mid_y),
+                "right": (round(bounds["x"] + bounds["width"] + 3), mid_y,
+                          round(bounds["x"] + bounds["width"] + 6), mid_y),
+                "top": (mid_x, round(bounds["y"] - 3), mid_x, round(bounds["y"] - 6)),
+                "bottom": (mid_x, round(bounds["y"] + bounds["height"] + 3), mid_x,
+                           round(bounds["y"] + bounds["height"] + 6)),
+            }
+
+            def luminance(rgb):
+                channels = [v / 255 for v in rgb]
+                linear = [v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4
+                          for v in channels]
+                return sum(value * weight for value, weight in zip(linear, (.2126, .7152, .0722)))
+
+            edges = {}
+            for side, (rx, ry, bx, by) in coords.items():
+                ring = pixels.getpixel((rx, ry))
+                backdrop = pixels.getpixel((bx, by))
+                a, b = luminance(ring), luminance(backdrop)
+                ratio = (max(a, b) + .05) / (min(a, b) + .05)
+                assert ratio >= 3, (engine, skin, dark, side, ring, backdrop, ratio)
+                edges[side] = {"ring_rgb": ring, "backdrop_rgb": backdrop, "pixel_contrast": ratio}
+            samples.append({"engine": engine, "skin": skin, "mode": "dark" if dark else "light",
+                            "edges": edges})
+            print("FOCUS RING PIXELS", json.dumps(samples[-1]), flush=True)
+    finally:
+        page.evaluate("""({dark, skin}) => {
+          const root = document.documentElement;
+          root.classList.toggle('dark', dark);
+          if (skin === null) root.removeAttribute('data-skin');
+          else root.setAttribute('data-skin', skin);
+        }""", original)
+        button.evaluate("element => element.blur()")
+
+    return samples
+
+
 def shot(page, evidence, label, width):
     page.set_viewport_size({"width": width, "height": 900 if width == 1440 else 664})
     page.evaluate("new Promise(resolve=>requestAnimationFrame(resolve))")
@@ -162,6 +230,7 @@ def main():
         "engines": [],
         "checks": [],
         "save_contrast": [],
+        "focus_ring_pixels": [],
         "cache": "Fresh contexts, service workers blocked, browser HTTP cache disabled by request routing",
         "artifact_sha256": hashlib.sha256(args.artifact.read_bytes()).hexdigest(),
         "core_sha": subprocess.check_output(
@@ -376,6 +445,8 @@ extensions.install_extension('custom-branding','https://hermes-webui.github.io/h
                         results["save_contrast"].extend(contrasts)
                         print("SAVE CONTRAST", json.dumps(contrasts), flush=True)
                         assert all(sample["ratio"] >= 4.5 for sample in contrasts), contrasts
+                        ring_pixels = focus_ring_pixel_samples(page, engine, evidence)
+                        results["focus_ring_pixels"].extend(ring_pixels)
                         initial_manifest = c.request.get(url + "/manifest.json").json()
                         page.locator("#hwxSharedName").fill("Team Console")
                         page.get_by_label("Remove this name").check()

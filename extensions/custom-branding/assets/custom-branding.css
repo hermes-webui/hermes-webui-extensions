@@ -113,6 +113,10 @@
   background: var(--hover-bg, rgba(127, 127, 127, .16));
   border-color: var(--border, rgba(127, 127, 127, .4));
 }
+.hwx-branding-btn:focus-visible {
+  outline: 2px solid var(--focus-ring-strong, var(--text, #111));
+  outline-offset: 2px;
+}
 .hwx-branding-btn--clear {
   color: var(--error, #e5534b);
 }
