@@ -1,12 +1,11 @@
 import assert from 'node:assert/strict';
 import {existsSync, readFileSync} from 'node:fs';
-import {pathToFileURL} from 'node:url';
 import test from 'node:test';
 import {JSDOM} from 'jsdom';
 
 const standalone = new URL('../assets/profile-buttons.js', import.meta.url);
 const gallery = new URL('../extensions/profile-buttons/assets/profile-buttons.js', import.meta.url);
-const script = readFileSync(process.env.HPB_UNIT_PACKAGE ? new URL('assets/profile-buttons.js',pathToFileURL(process.env.HPB_UNIT_PACKAGE+'/')) : existsSync(gallery) ? gallery : standalone, 'utf8');
+const script = readFileSync(existsSync(gallery) ? gallery : standalone, 'utf8');
 const chat = (session_id, profile, updated_at, extra = {}) => ({session_id, profile, updated_at, message_count: 1, ...extra});
 const main = chat('main', 'default', 5);
 const old = chat('alpha_old', 'alpha', 10);
@@ -24,45 +23,34 @@ async function fixture(t, options = {}) {
   const profiles = [{name:'default', is_default:true}, {name:'alpha'}, {name:'beta'}, {name:'hidden', visible:false}];
   const values = new Map(Object.entries(options.storage || {}));
   const calls = [];
+  const requests = [];
   const restores = [];
-  const drafts = new Map();
-  let serverActive='default';
-  let waitedForSwitch=false;
-  const wait = async (promise, signal) => {
-    let abort;
-    try { await Promise.race([promise,new Promise((_,reject)=>{
-      abort=()=>reject(signal.reason);
-      if(signal?.aborted)abort();else signal?.addEventListener('abort',abort,{once:true});
-    })]); } finally {signal?.removeEventListener('abort',abort);}
-  };
   let onOpen;
   const byId = id => w.document.getElementById(id);
   Object.assign(w, {
     matchMedia: () => ({matches: false, addEventListener() {}}),
     registerHermesSessionOpenHandler: handler => { onOpen = handler; },
     S: {activeProfile:'default', session:main, messages:['example'], pendingFiles:[]},
-    _profileSwitchOpeningExistingSession:false, _profileSwitchGeneration:0, _loadSessionGeneration:0,
+    _profileSwitchOpeningExistingSession:false, _profileSwitchGeneration:0, _profileSwitchInFlight:0, _loadSessionGeneration:0,
     _loadingSessionId:null, _newSessionInFlight:null, _rememberNewChatDraftSession() {},
-    _profileSwitchInFlight:0, AbortController,
     hermesExt: {register: () => ({settings:{storageOwned:true}, storage:{
       get: (k, fallback) => values.has(k) ? values.get(k) : fallback,
       set: (k,v) => { values.set(k,v); return true; },
       getAll: () => Object.fromEntries(values), remove: k => values.delete(k),
     }})},
-    api: async (url, opts={}) => {
+    api: async (url, req={}) => {
+      if (url === '/api/profile/switch' || url === '/api/session/new') {
+        assert.equal(req.method,'POST');
+        assert.equal(Object.hasOwn(req,'signal'),false,'host-owned POST must not receive an extension signal');
+        const body=JSON.parse(req.body);
+        requests.push([url,body]);
+        if (url === '/api/profile/switch') return {ok:true};
+        assert.ok(profiles.some(p=>p.name===body.profile),'new chat request must identify its profile');
+        return {session:chat('new',body.profile,100,{message_count:0})};
+      }
       if (url === '/api/profiles') {
         calls.push(['profiles']);
-        return options.isolated ? {profiles:[profiles[0]], single_profile_mode:true,active:serverActive} : {profiles, single_profile_mode:false,active:serverActive};
-      }
-      if(url==='/api/profile/switch'){
-        const name=JSON.parse(opts.body).name;
-        if(options.cookieAccepted)serverActive=name;
-        if(name==='alpha'&&options.waitForSwitch&&!waitedForSwitch){waitedForSwitch=true;await wait(options.waitForSwitch,opts.signal);}
-        serverActive=name;return {active:name};
-      }
-      if(url==='/api/session/new'){
-        if(options.waitForNew)await wait(options.waitForNew,opts.signal);
-        return {session:chat('new',serverActive,100,{message_count:0})};
+        return options.isolated ? {profiles:[profiles[0]], single_profile_mode:true} : {profiles, single_profile_mode:false};
       }
       if (url.startsWith('/api/session?')) {
         const sid = new URL(url,w.location.href).searchParams.get('session_id');
@@ -77,17 +65,17 @@ async function fixture(t, options = {}) {
     },
     async switchToProfile(name) {
       assert.equal(w._profileSwitchOpeningExistingSession, true);
-      const generation=++w._profileSwitchGeneration;
+      w._profileSwitchGeneration++;
       calls.push(['switch', name]);
       w._profileSwitchInFlight++;
-      try{
-        if(options.cancellableNative)await w.api('/api/profile/switch',{method:'POST',body:JSON.stringify({name})});
-        else serverActive=name;
-        if(generation!==w._profileSwitchGeneration)return false;
+      try {
+        await w.api('/api/profile/switch',{method:'POST',body:JSON.stringify({name})});
+        if (options.waitForSwitch && name === 'alpha') await options.waitForSwitch;
+        if (options.switchFails && name === 'alpha') return false;
         w.S.activeProfile = name;
         byId('profileChipLabel').textContent = name;
         return true;
-      }catch(_){return false;}finally{w._profileSwitchInFlight--;}
+      } finally {w._profileSwitchInFlight--; }
     },
     async loadSession(sid, opts={}) {
       onOpen?.(sid, null, {preload:true, opts});
@@ -97,12 +85,11 @@ async function fixture(t, options = {}) {
       try {
         if (options.missing?.includes(sid)) return;
         w.S.session = rows.find(row=>row.session_id===sid);
-        if(options.freshSessionObjects&&w.S.session)w.S.session={...w.S.session};
         if (options.waitForLoad && sid === recent.session_id) await options.waitForLoad;
         if (options.waitForLoads?.[sid]) await options.waitForLoads[sid];
         if (generation !== w._loadSessionGeneration || options.messagesFail?.includes(sid)) return;
         if (w.S.session) {
-          w._restoreComposerDraft(drafts.get(sid) || w.S.session.composer_draft || null, sid);
+          w._restoreComposerDraft(w.S.session.composer_draft || null, sid);
           onOpen?.(sid, w.S.session, {loaded:true, opts});
         }
       } finally { if (generation === w._loadSessionGeneration) w._loadingSessionId = null; }
@@ -112,10 +99,11 @@ async function fixture(t, options = {}) {
       byId('btnNewChat').setAttribute('aria-busy','true');
       w._newSessionInFlight = (async () => {
         calls.push(['new']);
-        const created=options.cancellableNative ? (await w.api('/api/session/new',{method:'POST',body:JSON.stringify({profile:w.S.activeProfile})})).session : null;
-        if(!options.cancellableNative)await (options.waitForNew || Promise.resolve());
+        const reqBody={profile:w.S.activeProfile};
+        await (options.waitForNew || Promise.resolve());
         if (options.newFails) throw Error('failed');
-        w.S.session = created || chat('new', w.S.activeProfile, 100, {message_count:0});
+        const response=await w.api('/api/session/new',{method:'POST',body:JSON.stringify(reqBody)});
+        w.S.session = response.session;
         w._loadingSessionId = null;
         w._loadSessionGeneration++;
         w._rememberNewChatDraftSession(w.S.session);
@@ -128,7 +116,6 @@ async function fixture(t, options = {}) {
     async _saveComposerDraftNow(sid) {
       calls.push(['draft', sid, w.S.activeProfile]);
       if (options.draftFails) throw Error('failed');
-      drafts.set(sid,{text:byId('msg').value,files:[...w.S.pendingFiles]});
     },
     _restoreComposerDraft(draft, sid, opts={}) {
       restores.push({sid, preserve:Boolean(opts.preserveActiveInput)});
@@ -138,7 +125,9 @@ async function fixture(t, options = {}) {
     },
     showToast: (...args) => calls.push(['toast', ...args]),
   });
+  const nativeApi = w.api;
   w.eval(script);
+  assert.equal(w.api, nativeApi, 'extension must leave the host API function untouched');
   const tick = () => new Promise(resolve => setImmediate(resolve));
   await tick();
   const nav = byId('hermes-profile-buttons');
@@ -149,9 +138,18 @@ async function fixture(t, options = {}) {
     for (let i=0; i<10 && nav.getAttribute('aria-busy') !== 'false'; i++) await tick();
     assert.equal(nav.getAttribute('aria-busy'), 'false');
   };
-  return {w, values, calls, click, button, tick, restores, serverProfile:()=>serverActive,
+  return {w, values, calls, requests, click, button, tick, restores,
     loaded:(session, opts={})=>{w.S.session=session; onOpen(session.session_id,session,{loaded:true,opts});}};
 }
+
+test('native switch and new chat use their normal request contracts', async t => {
+  const f=await fixture(t);
+  await f.click('alpha');
+  assert.deepEqual(f.requests,[['/api/profile/switch',{name:'alpha'}]]);
+  await f.w.newSession();
+  assert.deepEqual(f.requests,[['/api/profile/switch',{name:'alpha'}],['/api/session/new',{profile:'alpha'}]]);
+  assert.equal(f.w.S.session.profile,'alpha');
+});
 
 test('chooses the latest eligible chat; a draft write failure cannot prevent navigation', async t => {
   const f = await fixture(t, {draftFails:true});
@@ -287,58 +285,6 @@ for (const [label, options, targetLoads] of [
 }
 
 const deferred = () => { let release; const promise = new Promise(resolve => { release = resolve; }); return {promise, release}; };
-test('source pill cancels a long roster wait without waiting for the old request', async t => {
-  const gate=deferred();const f=await fixture(t);const originalApi=f.w.api;
-  f.w.api=async (url,opts)=>{if(url.includes('all_profiles=1'))await gate.promise;return originalApi(url,opts);};
-  f.w.document.getElementById('msg').value='QA source before roster';
-  try{
-    f.button('alpha').click();await f.tick();
-    const now=f.w.Date.now();f.w.Date.now=()=>now+6000;f.w.dispatchEvent(new f.w.Event('storage'));await f.tick();
-    assert.equal(f.button('default').disabled,false);
-    f.button('default').click();await f.tick();await f.tick();
-    assert.equal(f.w.document.getElementById('composerBox').inert,false,'source returns while roster request is still held');
-    assert.equal(f.w.document.getElementById('msg').value,'QA source before roster');
-    gate.release();await f.tick();await f.tick();
-    assert.equal(f.w.S.activeProfile,'default','late roster cannot revive cancelled alpha intent');
-    assert.ok(!f.calls.some(c=>c[0]==='switch'));
-  }finally{gate.release();await f.tick();}
-});
-test('source cancels an owned long profile POST and restores input before its response', async t => {
-  const gate=deferred();const f=await fixture(t,{cancellableNative:true,waitForSwitch:gate.promise});
-  f.w.document.getElementById('msg').value='QA cancel profile source';
-  try{
-    f.button('alpha').click();for(let i=0;i<20&&!f.w._profileSwitchInFlight;i++)await f.tick();
-    const now=f.w.Date.now();f.w.Date.now=()=>now+6000;f.w.dispatchEvent(new f.w.Event('storage'));await f.tick();
-    assert.equal(f.button('default').disabled,false,'source enabled after five seconds, even during own POST');
-    f.button('default').click();for(let i=0;i<40&&f.w.document.getElementById('composerBox').inert;i++)await f.tick();
-    assert.equal(f.w.document.getElementById('composerBox').inert,false);
-    assert.equal(f.w.S.activeProfile,'default');assert.equal(f.serverProfile(),'default');
-    assert.equal(f.w.document.getElementById('msg').value,'QA cancel profile source');
-    gate.release();await f.tick();await f.tick();assert.equal(f.w.S.activeProfile,'default');
-  }finally{gate.release();await f.tick();}
-});
-
-for (const kind of ['cookie-accepted','owned-create','choose-other']) {
-  test(`long-wait cancellation handles ${kind} without reviving the obsolete intent`, async t=>{
-    const gate=deferred();const create=kind!=='cookie-accepted';
-    const f=await fixture(t,{cancellableNative:true,freshSessionObjects:true,...(create?{waitForNew:gate.promise}:{waitForSwitch:gate.promise,cookieAccepted:true})});
-    f.w.document.getElementById('msg').value='QA exact source to preserve';
-    try{
-      f.button(create?'beta':'alpha').click();
-      for(let i=0;i<30&&!(create?f.w._newSessionInFlight:f.w._profileSwitchInFlight);i++)await f.tick();
-      const now=f.w.Date.now();f.w.Date.now=()=>now+6000;f.w.dispatchEvent(new f.w.Event('storage'));await f.tick();
-      const next=kind==='choose-other'?'alpha':'default';assert.equal(f.button(next).disabled,false);
-      f.button(next).click();
-      for(let i=0;i<80&&(f.w.document.getElementById('composerBox').inert||f.w.S.activeProfile!==next);i++)await f.tick();
-      assert.equal(f.w.document.getElementById('composerBox').inert,false);
-      assert.equal(f.w.S.activeProfile,next);assert.equal(f.serverProfile(),next);
-      assert.equal(f.w.document.getElementById('msg').value,next==='default'?'QA exact source to preserve':'');
-      const sid=f.w.S.session.session_id;gate.release();await f.tick();await f.tick();assert.equal(f.w.S.session.session_id,sid);
-      await f.click(next==='default'?'alpha':'default');assert.equal(f.w.document.getElementById('composerBox').inert,false);
-    }finally{gate.release();await f.tick();}
-  });
-}
-
 for (const kind of ['sidebar', 'new-chat']) {
   test(`a ${kind} supersedes a hung owned load before it resolves`, async t => {
     const stale = deferred(), replacement = deferred(), next = deferred();
@@ -359,6 +305,7 @@ for (const kind of ['sidebar', 'new-chat']) {
       assert.equal(f.button('alpha').disabled,false);
       assert.equal(f.button('alpha').getAttribute('aria-pressed'),'true');
       assert.equal(box.classList.contains('hpb-draft-unverified'),false);
+      if (kind === 'new-chat') assert.equal(f.w.document.activeElement.id,'msg','native New Chat regains composer focus after release');
       // A third transition starts while the original Promise is unresolved.
       f.button('default').click();
       for (let i=0;i<20 && !f.calls.some(c=>c[0]==='load'&&c[1]==='main');i++) await f.tick();
@@ -383,7 +330,7 @@ test('a long wait explains the pause and the source pill can supersede the hung 
     f.w.dispatchEvent(new f.w.Event('storage'));await f.tick();
     const note=f.w.document.getElementById('hpb-recovery');
     assert.equal(note.hidden,false);
-    assert.match(note.textContent,/Still opening.*alpha.*Choose another conversation, start a new chat, or switch with the profile buttons above the message box/);
+    assert.match(note.textContent,/Still opening.*alpha.*Choose another conversation or start a new chat/);
     assert.equal(f.button('default').disabled,false);
     assert.equal(f.w.document.getElementById('composerBox').inert,true);
     f.button('default').click();
@@ -395,6 +342,29 @@ test('a long wait explains the pause and the source pill can supersede the hung 
     assert.equal(note.hidden,true);
   }finally{stale.release();next.release();await f.tick();}
 });
+
+for (const switchFails of [false,true]) {
+  test(`slow native switch settles normally (${switchFails?'failure':'success'})`, async t => {
+    const gate=deferred();
+    const f=await fixture(t,{waitForSwitch:gate.promise,switchFails});
+    try {
+      f.button('alpha').click();
+      for(let i=0;i<20&&!f.calls.some(c=>c[0]==='switch');i++)await f.tick();
+      assert.equal(f.w._profileSwitchInFlight,1);
+      const now=f.w.Date.now();f.w.Date.now=()=>now+6000;
+      f.w.dispatchEvent(new f.w.Event('storage'));await f.tick();
+      const note=f.w.document.getElementById('hpb-recovery');
+      assert.match(note.textContent,/Please wait for WebUI to finish/);
+      assert.equal(f.button('default').disabled,true);
+      assert.equal(f.w.document.getElementById('composerBox').inert,true);
+      gate.release();await new Promise(r=>setTimeout(r,150));
+      assert.equal(f.w.S.activeProfile,switchFails?'default':'alpha');
+      assert.equal(f.w.S.session.profile,switchFails?'default':'alpha');
+      assert.equal(f.w.document.getElementById('composerBox').inert,false);
+      assert.equal(note.hidden,true);
+    } finally {gate.release();await f.tick();}
+  });
+}
 
 test('single-profile responses leave order, selection and other last-chat IDs intact', async t => {
   const storage = {profileOrder:['alpha','default'], selectedProfiles:['alpha','default'], 'lastSession:alpha':'alpha_old'};
