@@ -383,7 +383,7 @@ test('a long wait explains the pause and the source pill can supersede the hung 
     f.w.dispatchEvent(new f.w.Event('storage'));await f.tick();
     const note=f.w.document.getElementById('hpb-recovery');
     assert.equal(note.hidden,false);
-    assert.match(note.textContent,/Still opening.*alpha.*Choose another conversation or start a new chat/);
+    assert.match(note.textContent,/Still opening.*alpha.*Choose another conversation, start a new chat, or switch with the profile buttons above the message box/);
     assert.equal(f.button('default').disabled,false);
     assert.equal(f.w.document.getElementById('composerBox').inert,true);
     f.button('default').click();

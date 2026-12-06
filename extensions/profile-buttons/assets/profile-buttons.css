@@ -70,10 +70,11 @@
 #composerWrap:has(#composerBox.hpb-composer-pending) { cursor:progress; }
 #composerBox.hpb-draft-unverified :is(#msg,#attachTray) { visibility:hidden; }
 #hpb-recovery {
-  margin:4px auto; max-width:100%; width:fit-content; padding:4px 8px;
+  position:absolute; left:50%; bottom:calc(100% + 4px); transform:translateX(-50%);
+  margin:0; max-width:100%; width:max-content; padding:4px 8px; z-index:10;
   border:1px solid var(--border, #777); border-radius:6px; color:var(--text);
   background:var(--surface, var(--bg)); font:12px/1.4 var(--font-ui, system-ui);
-  overflow-wrap:anywhere; box-sizing:border-box;
+  overflow-wrap:anywhere; box-sizing:border-box; pointer-events:none;
 }
 #hpb-recovery[hidden] { display:none !important; }
 #hermes-profile-buttons .hpb-configure {

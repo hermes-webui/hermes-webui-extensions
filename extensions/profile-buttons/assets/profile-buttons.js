@@ -32,8 +32,12 @@
       profileTip: "Switch to profile {name}",
       dragTip: "Drag to reorder",
       refreshError: "Could not refresh the profile list",
-      longWait: "Still opening the chat for profile {name}… Choose another conversation or start a new chat.",
+      longWait: "Still opening the chat for profile {name}… Choose another conversation, start a new chat, or switch with the profile buttons above the message box.",
       composerPaused: "The message box is paused until a chat loads safely.",
+      draftRestoreFailed: "Profile Buttons could not restore the draft for this chat. Reopen the conversation or start a new chat.",
+      profileUnverified: "Profile Buttons could not confirm the profile for this chat. Choose the conversation again, start a new chat, or switch with the profile buttons above the message box.",
+      recoveryGeneric: "Profile Buttons could not finish opening a chat safely. Choose a conversation or start a new chat.",
+      rollbackRestoreFailed: "Profile Buttons could not open profile {name} or restore the previous chat. Choose a conversation or start a new chat.",
     },
     it: {
       navLabel: "Profili Hermes",
@@ -61,8 +65,12 @@
       profileTip: "Passa al profilo {name}",
       dragTip: "Trascina per riordinare",
       refreshError: "Impossibile aggiornare l’elenco dei profili",
-      longWait: "La chat del profilo {name} si sta ancora aprendo… Scegli un’altra conversazione o avvia una nuova chat.",
+      longWait: "La chat del profilo {name} si sta ancora aprendo… Scegli un’altra conversazione, avvia una nuova chat oppure cambia profilo con i pulsanti dei profili sopra la casella del messaggio.",
       composerPaused: "La casella dei messaggi è sospesa finché una chat non viene caricata in sicurezza.",
+      draftRestoreFailed: "Profile Buttons non ha potuto ripristinare la bozza di questa chat. Riapri la conversazione o avvia una nuova chat.",
+      profileUnverified: "Profile Buttons non ha potuto confermare il profilo di questa chat. Scegli di nuovo la conversazione, avvia una nuova chat oppure cambia profilo con i pulsanti dei profili sopra la casella del messaggio.",
+      recoveryGeneric: "Profile Buttons non ha potuto completare l’apertura sicura di una chat. Scegli una conversazione o avvia una nuova chat.",
+      rollbackRestoreFailed: "Profile Buttons non ha potuto aprire il profilo {name} o ripristinare la chat precedente. Scegli una conversazione o avvia una nuova chat.",
     },
     ja: {
       navLabel: "Hermes のプロフィール",
@@ -90,8 +98,12 @@
       profileTip: "プロフィール {name} に切り替え",
       dragTip: "ドラッグして並べ替え",
       refreshError: "プロフィール一覧を更新できませんでした",
-      longWait: "プロフィール {name} のチャットを引き続き開いています… 別の会話を選ぶか、新しいチャットを開始してください。",
+      longWait: "プロフィール {name} のチャットを引き続き開いています… 別の会話を選ぶ、新しいチャットを開始する、またはメッセージ欄の上のプロフィールボタンで切り替えてください。",
       composerPaused: "チャットが安全に読み込まれるまで、メッセージ入力は一時停止しています。",
+      draftRestoreFailed: "Profile Buttons はこのチャットの下書きを復元できませんでした。会話を開き直すか、新しいチャットを開始してください。",
+      profileUnverified: "Profile Buttons はこのチャットのプロフィールを確認できませんでした。会話をもう一度選ぶ、新しいチャットを開始する、またはメッセージ欄の上のプロフィールボタンで切り替えてください。",
+      recoveryGeneric: "Profile Buttons はチャットを安全に開く処理を完了できませんでした。会話を選ぶか、新しいチャットを開始してください。",
+      rollbackRestoreFailed: "Profile Buttons はプロフィール「{name}」を開けず、前のチャットも復元できませんでした。会話を選ぶか、新しいチャットを開始してください。",
     },
     ru: {
       navLabel: "Профили Hermes",
@@ -119,8 +131,12 @@
       profileTip: "Переключить на профиль {name}",
       dragTip: "Перетащите мышью, чтобы изменить порядок",
       refreshError: "Не удалось обновить список профилей",
-      longWait: "Чат профиля {name} всё ещё открывается… Выберите другой разговор или начните новый чат.",
+      longWait: "Чат профиля {name} всё ещё открывается… Выберите другой разговор, начните новый чат или переключитесь кнопками профилей над полем сообщения.",
       composerPaused: "Ввод приостановлен до безопасной загрузки чата.",
+      draftRestoreFailed: "Profile Buttons не удалось восстановить черновик этого чата. Откройте разговор заново или начните новый чат.",
+      profileUnverified: "Profile Buttons не удалось подтвердить профиль этого чата. Выберите разговор ещё раз, начните новый чат или переключитесь кнопками профилей над полем сообщения.",
+      recoveryGeneric: "Profile Buttons не удалось безопасно открыть чат. Выберите разговор или начните новый чат.",
+      rollbackRestoreFailed: "Profile Buttons не удалось открыть профиль {name} и восстановить предыдущий чат. Выберите разговор или начните новый чат.",
     },
     es: {
       navLabel: "Perfiles de Hermes",
@@ -148,8 +164,12 @@
       profileTip: "Cambiar al perfil {name}",
       dragTip: "Arrastra para reordenar",
       refreshError: "No se pudo actualizar la lista de perfiles",
-      longWait: "La apertura del chat del perfil {name} continúa… Elige otra conversación o inicia un chat nuevo.",
+      longWait: "La apertura del chat del perfil {name} continúa… Elige otra conversación, inicia un chat nuevo o cambia con los botones de perfil encima del cuadro de mensaje.",
       composerPaused: "La entrada de mensajes está en pausa hasta que un chat se cargue de forma segura.",
+      draftRestoreFailed: "Profile Buttons no pudo restaurar el borrador de este chat. Vuelve a abrir la conversación o inicia un chat nuevo.",
+      profileUnverified: "Profile Buttons no pudo confirmar el perfil de este chat. Elige la conversación de nuevo, inicia un chat nuevo o cambia con los botones de perfil encima del cuadro de mensaje.",
+      recoveryGeneric: "Profile Buttons no pudo terminar de abrir un chat de forma segura. Elige una conversación o inicia un chat nuevo.",
+      rollbackRestoreFailed: "Profile Buttons no pudo abrir el perfil {name} ni restaurar el chat anterior. Elige una conversación o inicia un chat nuevo.",
     },
     de: {
       navLabel: "Hermes-Profile",
@@ -177,8 +197,12 @@
       profileTip: "Zu Profil {name} wechseln",
       dragTip: "Zum Umsortieren ziehen",
       refreshError: "Die Profilliste konnte nicht aktualisiert werden",
-      longWait: "Der Chat für Profil {name} wird noch geöffnet… Wähle eine andere Unterhaltung oder starte einen neuen Chat.",
+      longWait: "Der Chat für Profil {name} wird noch geöffnet… Wähle eine andere Unterhaltung, starte einen neuen Chat oder wechsle mit den Profilschaltflächen über dem Nachrichtenfeld.",
       composerPaused: "Die Nachrichteneingabe bleibt pausiert, bis ein Chat sicher geladen ist.",
+      draftRestoreFailed: "Profile Buttons konnte den Entwurf dieses Chats nicht wiederherstellen. Öffne die Unterhaltung erneut oder starte einen neuen Chat.",
+      profileUnverified: "Profile Buttons konnte das Profil dieses Chats nicht bestätigen. Wähle die Unterhaltung erneut, starte einen neuen Chat oder wechsle mit den Profilschaltflächen über dem Nachrichtenfeld.",
+      recoveryGeneric: "Profile Buttons konnte einen Chat nicht sicher öffnen. Wähle eine Unterhaltung oder starte einen neuen Chat.",
+      rollbackRestoreFailed: "Profile Buttons konnte Profil {name} nicht öffnen und den vorherigen Chat nicht wiederherstellen. Wähle eine Unterhaltung oder starte einen neuen Chat.",
     },
     zh: {
       navLabel: "Hermes 个人配置",
@@ -206,8 +230,12 @@
       profileTip: "切换到个人配置 {name}",
       dragTip: "拖动以调整顺序",
       refreshError: "无法刷新个人配置列表",
-      longWait: "仍在打开个人配置 {name} 的聊天… 请选择其他会话或开始新聊天。",
+      longWait: "仍在打开个人配置 {name} 的聊天… 请选择其他会话、开始新聊天，或使用消息框上方的个人配置按钮切换。",
       composerPaused: "在聊天安全加载之前，消息输入将暂停。",
+      draftRestoreFailed: "Profile Buttons 无法恢复此聊天的草稿。请重新打开会话或开始新聊天。",
+      profileUnverified: "Profile Buttons 无法确认此聊天所属的个人配置。请重新选择会话、开始新聊天，或使用消息框上方的个人配置按钮切换。",
+      recoveryGeneric: "Profile Buttons 无法安全完成聊天打开。请选择一个会话或开始新聊天。",
+      rollbackRestoreFailed: "Profile Buttons 无法打开个人配置 {name}，也无法恢复之前的聊天。请选择一个会话或开始新聊天。",
     },
     'zh-Hant': {
       navLabel: "Hermes 設定檔",
@@ -235,8 +263,12 @@
       profileTip: "切換至設定檔 {name}",
       dragTip: "拖曳以調整順序",
       refreshError: "無法重新整理設定檔清單",
-      longWait: "仍在開啟設定檔 {name} 的聊天… 請選擇其他對話或開始新聊天。",
+      longWait: "仍在開啟設定檔 {name} 的聊天… 請選擇其他對話、開始新聊天，或使用訊息框上方的設定檔按鈕切換。",
       composerPaused: "在聊天安全載入之前，訊息輸入將暫停。",
+      draftRestoreFailed: "Profile Buttons 無法還原此聊天的草稿。請重新開啟對話或開始新聊天。",
+      profileUnverified: "Profile Buttons 無法確認此聊天所屬的設定檔。請重新選擇對話、開始新聊天，或使用訊息框上方的設定檔按鈕切換。",
+      recoveryGeneric: "Profile Buttons 無法安全完成聊天開啟。請選擇一個對話或開始新聊天。",
+      rollbackRestoreFailed: "Profile Buttons 無法開啟設定檔 {name}，也無法還原先前的聊天。請選擇一個對話或開始新聊天。",
     },
     pt: {
       navLabel: "Perfis do Hermes",
@@ -264,8 +296,12 @@
       profileTip: "Alternar para o perfil {name}",
       dragTip: "Arraste para reordenar",
       refreshError: "Não foi possível atualizar a lista de perfis",
-      longWait: "A conversa do perfil {name} ainda está abrindo… Escolha outra conversa ou inicie um novo chat.",
+      longWait: "A conversa do perfil {name} ainda está abrindo… Escolha outra conversa, inicie um novo chat ou troque pelos botões de perfil acima da caixa de mensagem.",
       composerPaused: "A entrada de mensagens fica pausada até que uma conversa seja carregada com segurança.",
+      draftRestoreFailed: "O Profile Buttons não conseguiu restaurar o rascunho desta conversa. Abra a conversa novamente ou inicie um novo chat.",
+      profileUnverified: "O Profile Buttons não conseguiu confirmar o perfil desta conversa. Escolha a conversa novamente, inicie um novo chat ou troque pelos botões de perfil acima da caixa de mensagem.",
+      recoveryGeneric: "O Profile Buttons não conseguiu concluir a abertura segura de um chat. Escolha uma conversa ou inicie um novo chat.",
+      rollbackRestoreFailed: "O Profile Buttons não conseguiu abrir o perfil {name} nem restaurar a conversa anterior. Escolha uma conversa ou inicie um novo chat.",
     },
     ko: {
       navLabel: "Hermes 프로필",
@@ -293,8 +329,12 @@
       profileTip: "{name} 프로필로 전환",
       dragTip: "드래그하여 순서 변경",
       refreshError: "프로필 목록을 새로 고치지 못했습니다",
-      longWait: "{name} 프로필의 채팅을 여는 중입니다… 다른 대화를 선택하거나 새 채팅을 시작하세요.",
+      longWait: "{name} 프로필의 채팅을 여는 중입니다… 다른 대화를 선택하거나, 새 채팅을 시작하거나, 메시지 상자 위의 프로필 버튼으로 전환하세요.",
       composerPaused: "채팅을 안전하게 불러올 때까지 메시지 입력이 일시 중지됩니다.",
+      draftRestoreFailed: "Profile Buttons가 이 채팅의 초안을 복원하지 못했습니다. 대화를 다시 열거나 새 채팅을 시작하세요.",
+      profileUnverified: "Profile Buttons가 이 채팅의 프로필을 확인하지 못했습니다. 대화를 다시 선택하거나, 새 채팅을 시작하거나, 메시지 상자 위의 프로필 버튼으로 전환하세요.",
+      recoveryGeneric: "Profile Buttons가 채팅을 안전하게 여는 작업을 완료하지 못했습니다. 대화를 선택하거나 새 채팅을 시작하세요.",
+      rollbackRestoreFailed: "Profile Buttons가 {name} 프로필을 열거나 이전 채팅을 복원하지 못했습니다. 대화를 선택하거나 새 채팅을 시작하세요.",
     },
     fr: {
       navLabel: "Profils Hermes",
@@ -322,8 +362,12 @@
       profileTip: "Passer au profil {name}",
       dragTip: "Faire glisser pour réorganiser",
       refreshError: "Impossible d’actualiser la liste des profils",
-      longWait: "La discussion du profil {name} est toujours en cours d’ouverture… Choisissez une autre conversation ou démarrez une nouvelle discussion.",
+      longWait: "La discussion du profil {name} est toujours en cours d’ouverture… Choisissez une autre conversation, démarrez une nouvelle discussion ou changez avec les boutons de profil au-dessus de la zone de message.",
       composerPaused: "La saisie est suspendue jusqu’au chargement sûr d’une discussion.",
+      draftRestoreFailed: "Profile Buttons n’a pas pu restaurer le brouillon de cette discussion. Rouvrez la conversation ou démarrez une nouvelle discussion.",
+      profileUnverified: "Profile Buttons n’a pas pu confirmer le profil de cette discussion. Choisissez à nouveau la conversation, démarrez une nouvelle discussion ou changez avec les boutons de profil au-dessus de la zone de message.",
+      recoveryGeneric: "Profile Buttons n’a pas pu terminer l’ouverture sûre d’une discussion. Choisissez une conversation ou démarrez une nouvelle discussion.",
+      rollbackRestoreFailed: "Profile Buttons n’a pas pu ouvrir le profil {name} ni restaurer la discussion précédente. Choisissez une conversation ou démarrez une nouvelle discussion.",
     },
     cs: {
       navLabel: "Profily Hermes",
@@ -351,8 +395,12 @@
       profileTip: "Přepnout na profil {name}",
       dragTip: "Přetažením změníte pořadí",
       refreshError: "Seznam profilů se nepodařilo obnovit",
-      longWait: "Chat profilu {name} se stále otevírá… Vyberte jinou konverzaci nebo začněte nový chat.",
+      longWait: "Chat profilu {name} se stále otevírá… Vyberte jinou konverzaci, začněte nový chat nebo přepněte pomocí tlačítek profilů nad polem zprávy.",
       composerPaused: "Zadávání zpráv je pozastaveno, dokud se chat bezpečně nenačte.",
+      draftRestoreFailed: "Profile Buttons nedokázal obnovit koncept tohoto chatu. Otevřete konverzaci znovu nebo začněte nový chat.",
+      profileUnverified: "Profile Buttons nedokázal potvrdit profil tohoto chatu. Vyberte konverzaci znovu, začněte nový chat nebo přepněte pomocí tlačítek profilů nad polem zprávy.",
+      recoveryGeneric: "Profile Buttons nedokázal bezpečně dokončit otevření chatu. Vyberte konverzaci nebo začněte nový chat.",
+      rollbackRestoreFailed: "Profile Buttons nedokázal otevřít profil {name} ani obnovit předchozí chat. Vyberte konverzaci nebo začněte nový chat.",
     },
     tr: {
       navLabel: "Hermes profilleri",
@@ -380,8 +428,12 @@
       profileTip: "{name} profiline geç",
       dragTip: "Sırayı değiştirmek için sürükleyin",
       refreshError: "Profil listesi yenilenemedi",
-      longWait: "{name} profilinin sohbeti hâlâ açılıyor… Başka bir konuşma seçin veya yeni bir sohbet başlatın.",
+      longWait: "{name} profilinin sohbeti hâlâ açılıyor… Başka bir konuşma seçin, yeni bir sohbet başlatın veya mesaj kutusunun üzerindeki profil düğmeleriyle geçiş yapın.",
       composerPaused: "Bir sohbet güvenle yüklenene kadar mesaj girişi duraklatılır.",
+      draftRestoreFailed: "Profile Buttons bu sohbetin taslağını geri yükleyemedi. Konuşmayı yeniden açın veya yeni bir sohbet başlatın.",
+      profileUnverified: "Profile Buttons bu sohbetin profilini doğrulayamadı. Konuşmayı yeniden seçin, yeni bir sohbet başlatın veya mesaj kutusunun üzerindeki profil düğmeleriyle geçiş yapın.",
+      recoveryGeneric: "Profile Buttons bir sohbeti güvenle açmayı tamamlayamadı. Bir konuşma seçin veya yeni bir sohbet başlatın.",
+      rollbackRestoreFailed: "Profile Buttons {name} profilini açamadı ve önceki sohbeti geri yükleyemedi. Bir konuşma seçin veya yeni bir sohbet başlatın.",
     },
     pl: {
       navLabel: "Profile Hermesa",
@@ -409,8 +461,12 @@
       profileTip: "Przełącz na profil {name}",
       dragTip: "Przeciągnij, aby zmienić kolejność",
       refreshError: "Nie udało się odświeżyć listy profili",
-      longWait: "Czat profilu {name} nadal się otwiera… Wybierz inną rozmowę lub rozpocznij nowy czat.",
+      longWait: "Czat profilu {name} nadal się otwiera… Wybierz inną rozmowę, rozpocznij nowy czat lub przełącz się przyciskami profili nad polem wiadomości.",
       composerPaused: "Wprowadzanie wiadomości jest wstrzymane do bezpiecznego załadowania czatu.",
+      draftRestoreFailed: "Profile Buttons nie zdołał przywrócić wersji roboczej tego czatu. Otwórz rozmowę ponownie lub rozpocznij nowy czat.",
+      profileUnverified: "Profile Buttons nie zdołał potwierdzić profilu tego czatu. Wybierz rozmowę ponownie, rozpocznij nowy czat lub przełącz się przyciskami profili nad polem wiadomości.",
+      recoveryGeneric: "Profile Buttons nie zdołał bezpiecznie dokończyć otwierania czatu. Wybierz rozmowę lub rozpocznij nowy czat.",
+      rollbackRestoreFailed: "Profile Buttons nie zdołał otworzyć profilu {name} ani przywrócić poprzedniego czatu. Wybierz rozmowę lub rozpocznij nowy czat.",
     },
     vi: {
       navLabel: "Hồ sơ Hermes",
@@ -438,8 +494,12 @@
       profileTip: "Chuyển sang hồ sơ {name}",
       dragTip: "Kéo để đổi thứ tự",
       refreshError: "Không thể làm mới danh sách hồ sơ",
-      longWait: "Vẫn đang mở cuộc trò chuyện của hồ sơ {name}… Chọn cuộc trò chuyện khác hoặc bắt đầu cuộc trò chuyện mới.",
+      longWait: "Vẫn đang mở cuộc trò chuyện của hồ sơ {name}… Chọn cuộc trò chuyện khác, bắt đầu cuộc trò chuyện mới hoặc chuyển bằng nút hồ sơ phía trên ô tin nhắn.",
       composerPaused: "Ô nhập tin nhắn tạm dừng cho đến khi cuộc trò chuyện được tải an toàn.",
+      draftRestoreFailed: "Profile Buttons không thể khôi phục bản nháp của cuộc trò chuyện này. Hãy mở lại cuộc trò chuyện hoặc bắt đầu cuộc trò chuyện mới.",
+      profileUnverified: "Profile Buttons không thể xác nhận hồ sơ của cuộc trò chuyện này. Hãy chọn lại cuộc trò chuyện, bắt đầu cuộc trò chuyện mới hoặc chuyển bằng nút hồ sơ phía trên ô tin nhắn.",
+      recoveryGeneric: "Profile Buttons không thể hoàn tất việc mở cuộc trò chuyện an toàn. Hãy chọn một cuộc trò chuyện hoặc bắt đầu cuộc trò chuyện mới.",
+      rollbackRestoreFailed: "Profile Buttons không thể mở hồ sơ {name} hoặc khôi phục cuộc trò chuyện trước đó. Hãy chọn một cuộc trò chuyện hoặc bắt đầu cuộc trò chuyện mới.",
     },
   };
 
@@ -480,7 +540,10 @@
     const value = index < 0 ? (COPY[locale][key] ?? COPY.en[key]) : EDITOR_COPY[locale][index];
     const message = name === undefined ? value : value.replace('{name}', () => name);
     const result = actual === undefined ? message : `${message} ${text('active', actual)}`;
-    return key === 'recoveryNeeded' || key === 'rollbackFailed' ? `${result} ${COPY[locale].composerPaused}` : result;
+    if (['recoveryNeeded', 'rollbackFailed', 'draftRestoreFailed', 'profileUnverified', 'recoveryGeneric', 'rollbackRestoreFailed'].includes(key)) {
+      return `${result} ${COPY[locale].composerPaused}`;
+    }
+    return result;
   }
 
   function init() {
@@ -561,6 +624,8 @@
     let watchedCreate = null;
     let pendingFrom = '';
     let switchToast = null;
+    let handoffCheck = null;
+    let statusKind = '';
     const mouse = window.matchMedia('(pointer: fine) and (hover: hover)');
     const recentSessionInTab = new Map();
     const fallbackInTab = new Map();
@@ -574,6 +639,7 @@
     }
 
     function setText(node, key, ...args) {
+      if (node === status) statusKind = key || '';
       if (key === undefined) {
         textBindings.delete(node);
         node.textContent = '';
@@ -1098,6 +1164,14 @@
       return Promise.resolve(hostApi.call(this, path, {...opts, signal: claim.controller.signal}))
         .finally(() => { claim.inFlight = false; });
     };
+    // A handoff releases input only after the server's active profile agrees
+    // with the mounted chat. A failed or timed-out read is unknown, not a pass.
+    async function authoritativeProfile() {
+      try {
+        const payload = await api('/api/profiles', {timeoutMs: 2500, timeoutToast: false, retries: 0});
+        return validName(payload?.active) ? payload.active : null;
+      } catch (_) { return null; }
+    }
     const ownsSession = (session, name) => !!session && (sessionProfile(session) === name ||
       (sessionProfile(session) === 'default' && (data?.profiles || []).some(p => p?.name === name && p.is_default === true)));
 
@@ -1173,8 +1247,97 @@
     }
 
     function setRecoveryText(element, active) {
-      if (failedChat?.target) setText(element, 'rollbackFailed', failedChat.target, active);
-      else setText(element, 'recoveryNeeded', active);
+      if (failedChat?.draft) setText(element, 'draftRestoreFailed', active);
+      else if (failedChat?.unverified) setText(element, 'profileUnverified', failedChat.target, active);
+      else if (failedChat?.target) setText(element, 'rollbackRestoreFailed', failedChat.target, active);
+      else setText(element, 'recoveryGeneric', active);
+    }
+
+    // A direct same-name POST would flip the profile cookie without the host's
+    // sidebar/embargo/profile-generation bookkeeping. When the cookie and the
+    // client label disagree, walk the ordinary native switch path through the
+    // authoritative profile and back to the mounted chat's owner. The host
+    // no-ops a same-name switch and keeps the current chat for both legs
+    // (_profileSwitchOpeningExistingSession), so cookie, label and sidebar are
+    // reconciled without touching core or the stored draft.
+    function swallowSwitchToast(prior, name) {
+      const toast = document.getElementById('toast');
+      if (!toast || toast.firstChild === prior || typeof dismissToast !== 'function') return;
+      const message = toast.dataset.toastMessage || toast.textContent || '';
+      if (message.includes(name)) dismissToast(toast);
+    }
+
+    async function reconcileProfile(owner, server) {
+      if (server === owner) return true;
+      if (!validName(server) || server === activeProfile() || typeof switchForExistingChat !== 'function') return false;
+      const beforeServer = document.getElementById('toast')?.firstChild || null;
+      if (await switchForExistingChat(server) !== true) return false;
+      swallowSwitchToast(beforeServer, server);
+      if (activeProfile() !== server) return false;
+      const beforeOwner = document.getElementById('toast')?.firstChild || null;
+      if (await switchForExistingChat(owner) !== true) return false;
+      swallowSwitchToast(beforeOwner, owner);
+      return activeProfile() === owner;
+    }
+
+    // Confirm the ordinary single-profile sidebar scope agrees with the chat
+    // before releasing input. An unavailable or all-profiles read is unknown.
+    async function sidebarAgrees(owner) {
+      try {
+        const payload = await api('/api/sessions?sidebar_source=webui&exclude_hidden=1',
+          {timeoutMs: 2500, timeoutToast: false, retries: 0});
+        return payload?.all_profiles === false && payload?.active_profile === owner &&
+          Array.isArray(payload.sessions);
+      } catch (_) { return false; }
+    }
+
+    // A superseding native navigation releases input only after its chat and
+    // the server cookie agree. The native switch keeps the mounted chat; a
+    // failed switch, a failed profile read, or an unrelated newer load leaves
+    // the composer protected with a recovery note instead of guessing.
+    function verifyHandoff(session, owner) {
+      if (handoffCheck) return handoffCheck;
+      const sid = session?.session_id;
+      const generation = loadGeneration();
+      handoffTarget = owner;
+      handoffCheck = (async () => {
+        try {
+          if (!validName(owner) || !validSessionId(sid)) return false;
+          if (activeProfile() !== owner) {
+            if (typeof _profileSwitchOpeningExistingSession !== 'boolean' || typeof switchToProfile !== 'function') return false;
+            const opening = switchForExistingChat(owner);
+            if (await opening !== true) return false;
+          }
+          let server = await authoritativeProfile();
+          if (server === null) return false;
+          if (server !== owner) {
+            // Reconcile through the ordinary native switch path; a direct POST
+            // would move the cookie without the native sidebar update.
+            if (!await reconcileProfile(owner, server)) return false;
+            server = await authoritativeProfile();
+            if (server !== owner) return false;
+          }
+          if (!await sidebarAgrees(owner)) return false;
+          return server === owner && currentSession() === session &&
+            currentSession()?.session_id === sid && loadGeneration() === generation &&
+            activeProfile() === owner && ownsSession(session, owner);
+        } catch (_) { return false; }
+      })().then(ok => {
+        handoff = false;
+        handoffTarget = '';
+        if (ok) {
+          failedChat = null;
+          if (isReady(session) && ownsSession(session, activeProfile())) draftOwner = null;
+          setText(status, 'active', activeProfile());
+        } else {
+          failedChat = {unverified: true, target: owner};
+          setRecoveryText(status, activeProfile());
+        }
+      }).finally(() => {
+        handoffCheck = null;
+        sync();
+      });
+      return handoffCheck;
     }
 
     // Prevent sending the source draft under destination credentials, even if
@@ -1182,6 +1345,7 @@
     function syncComposerSafety() {
       const session = currentSession();
       const active = activeProfile();
+      const wasLocked = composerLocked;
       if (transition?.superseded()) transition.abandon();
       watchNativeCreate();
       if ((pending || handoff) && handoffTimer === null) handoffTimer = setTimeout(() => {
@@ -1196,19 +1360,21 @@
       // There is no failure hook. Check only during this handoff, and accept
       // readiness exclusively from a matching loaded/create receipt.
       if (handoff && !pending) {
-        if (loadingSession() || creatingSession() || nativeBusy() || watchedCreate || profileChange) {
-          if (handoffTimer === null) handoffTimer = setTimeout(() => {
+        if (loadingSession() || creatingSession() || nativeBusy() || watchedCreate || profileChange || handoffCheck) {
+          if (!handoffCheck && handoffTimer === null) handoffTimer = setTimeout(() => {
             handoffTimer = null;
             sync();
           }, 50);
-        } else {
+        } else if (!isReady(session) || !session?.session_id) {
           handoff = false;
           clearTimeout(handoffTimer);
           handoffTimer = null;
-          if (isReady(session) && ownsSession(session, active) && !failedChat) draftOwner = null;
-          else failedChat ||= {};
+          failedChat ||= {};
           handoffTarget = '';
-          if (!failedChat) setText(status, 'active', active);
+          setRecoveryText(status, active);
+        } else {
+          // Keep the lock while the server confirms the mounted chat's profile.
+          verifyHandoff(session, sessionProfile(session));
         }
       }
       const mismatch = session?.session_id && validName(active) && !ownsSession(session, active);
@@ -1217,6 +1383,13 @@
         composer.inert = composerLocked = true;
       } else if (!blocked && composerLocked) {
         composer.inert = composerLocked = false;
+      }
+      // Clear a stale "Switching to profile …" announcement once the guard is
+      // actually released, so screen readers hear the real active profile.
+      if (wasLocked && !composerLocked && !pending && !handoff && !failedChat && validName(active) &&
+          ['switching', 'longWait', 'draftRestoreFailed', 'profileUnverified', 'rollbackRestoreFailed',
+           'recoveryGeneric', 'recoveryNeeded', 'rollbackFailed'].includes(statusKind)) {
+        setText(status, 'active', active);
       }
       // Hide an unverified draft without changing textarea/tray geometry or
       // mutating the stored source draft. A loaded receipt exposes its owner.
@@ -1299,7 +1472,7 @@
             const previousFiles = S.pendingFiles;
             if (typeof _restoreComposerDraft === 'function') _restoreComposerDraft(session.composer_draft || null, sid);
             if (S.pendingFiles === previousFiles) {
-              failedChat ||= {};
+              failedChat ||= {draft: true};
               syncComposerSafety();
               return;
             }
@@ -1912,7 +2085,12 @@
 
     function align() {
       const width = composer.getBoundingClientRect().width;
-      if (width > 0) nav.style.width = `${width}px`;
+      if (width > 0) {
+        nav.style.width = `${width}px`;
+        // Keep the out-of-flow note inside the composer column, even when the
+        // composer wrapper is wider than the chat input.
+        recovery.style.maxWidth = `${width}px`;
+      }
       sync();
     }
     // Follow the actual composer width, including host themes and future changes.
