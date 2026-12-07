@@ -1,0 +1,19 @@
+{
+  "extensions": [
+    {
+      "id": "profile-buttons",
+      "name": "Profile Buttons",
+      "permissions": {
+        "storage": {
+          "owned": true
+        }
+      },
+      "scripts": [
+        "assets/profile-buttons.js"
+      ],
+      "stylesheets": [
+        "assets/profile-buttons.css"
+      ]
+    }
+  ]
+}
