@@ -1,0 +1,15 @@
+{
+  "extensions": [
+    {
+      "id": "prompt-tiles",
+      "name": "Prompt Tiles",
+      "description": "Up to six configurable prompt tiles on the empty-chat screen, each optionally force-loading a skill.",
+      "scripts": [
+        "assets/prompt-tiles.js"
+      ],
+      "stylesheets": [
+        "assets/prompt-tiles.css"
+      ]
+    }
+  ]
+}

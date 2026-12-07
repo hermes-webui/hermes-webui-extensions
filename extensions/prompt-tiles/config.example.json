@@ -1,0 +1,45 @@
+{
+  "_hinweis": [
+    "Vorlage. Fuer den Betrieb nach config.json kopieren und dort anpassen.",
+    "Die echte config.json wird von der Galerie weder ueberschrieben noch geloescht.",
+    "Striktes JSON: echte Kommentare (// oder /* */) sind NICHT erlaubt.",
+    "Erlaeuterungen stehen darum in Schluesseln, die mit _ beginnen - sie werden ignoriert.",
+    "Angezeigt werden so viele Kacheln wie im Array 'tiles' stehen: 0 bis 6.",
+    "Stehen mehr als 6 drin, werden nur die ersten 6 angezeigt."
+  ],
+  "_felder": {
+    "label":   "Text auf der Kachel. Kurz halten (Richtwert 24 Zeichen), sonst bricht die Zeile.",
+    "prompt":  "Was passiert. Bei mode=send wird das gesendet, bei mode=fill ins Eingabefeld angehaengt.",
+    "mode":    "send = sofort senden ohne Rueckfrage | fill = nur einfuegen, Enter drueckst du selbst. Fehlt das Feld, gilt fill.",
+    "skill":   "Optional: Name eines Skills, z.B. moodle-kursbilder. Gesetzt = der Skill-Text wird erzwungen mitgeschickt, 'prompt' ist dann nur die Anweisung dazu. Leer oder weggelassen = freier Prompt.",
+    "tooltip": "Frei formulierbarer Text beim Drueberfahren. Kein Automatismus.",
+    "label_in_prompt": "Optional, Standard true. true = der Kachel-Text steht als erste Zeile im Feld, darunter die Frage. false = nur der Prompt.",
+    "icon":    "Name aus static/icons.js (65 Lucide-Icons), z.B. image, file-text, list-todo, book-open. Unbekannter Name = Kachel ohne Icon."
+  },
+  "tiles": [
+    {
+      "label": "Moodle-Quiz erstellen",
+      "tooltip": "Erzeugt Moodle-Quizfragen im Aiken-Format zum genannten Thema.",
+      "icon": "list-todo",
+      "skill": "moodle-quiz-generator",
+      "prompt": "Thema und Anzahl der Fragen: ",
+      "mode": "fill"
+    },
+    {
+      "label": "Moodle-Texte erstellen",
+      "tooltip": "Schreibt die Moodle-Trainingstexte fuer einen Kurs.",
+      "icon": "file-text",
+      "skill": "moodle-training-texte",
+      "prompt": "Kurs und Zielgruppe: ",
+      "mode": "fill"
+    },
+    {
+      "label": "Kursbild erstellen",
+      "tooltip": "Erzeugt ein Moodle-Kursbild nach Schrack-CI im Format 2:1.",
+      "icon": "image",
+      "skill": "moodle-kursbilder",
+      "prompt": "Kurs (Nummer oder Name): ",
+      "mode": "fill"
+    }
+  ]
+}
