@@ -142,6 +142,31 @@ async function fixture(t, options = {}) {
     loaded:(session, opts={})=>{w.S.session=session; onOpen(session.session_id,session,{loaded:true,opts});}};
 }
 
+test('recovery punctuation is correct in every locale with and without a profile suffix', t => {
+  const dom=new JSDOM('<html lang="en"></html>',{runScripts:'outside-only'});
+  t.after(()=>dom.window.close());
+  const w=dom.window;
+  const anchor='  function init() {';
+  assert.equal(script.split(anchor).length,2);
+  // Exercise the real private formatter in isolation, without booting the UI.
+  w.eval(script.replace(anchor,'  window.qaCopy={text,COPY,EDITOR_COPY,EDITOR_KEYS}; return;\n'+anchor));
+  const {text,COPY,EDITOR_COPY,EDITOR_KEYS}=w.qaCopy;
+  const locales=Object.keys(COPY);
+  assert.equal(locales.length,15);
+  for(const locale of locales){
+    w.document.documentElement.lang=locale;
+    const cjk=['ja','zh','zh-Hant'].includes(locale);
+    for(const key of ['recoveryNeeded','rollbackFailed']){
+      const raw=EDITOR_COPY[locale][EDITOR_KEYS.indexOf(key)].replace('{name}','alpha');
+      assert.match(raw,/[.。!?！？]$/);
+      const paused=COPY[locale].composerPaused;
+      assert.equal(text(key,'alpha'),raw+(cjk?'':' ')+paused,`${locale}: ${key} without suffix`);
+      const active=COPY[locale].active.replace('{name}','default');
+      assert.equal(text(key,'alpha','default'),raw+' '+active+(cjk?'。':'. ')+paused,`${locale}: ${key} with suffix`);
+    }
+  }
+});
+
 test('native switch and new chat use their normal request contracts', async t => {
   const f=await fixture(t);
   await f.click('alpha');

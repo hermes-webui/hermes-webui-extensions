@@ -495,8 +495,11 @@
     const value = index < 0 ? (COPY[locale][key] ?? COPY.en[key]) : EDITOR_COPY[locale][index];
     const message = name === undefined ? value : value.replace('{name}', () => name);
     const result = actual === undefined ? message : `${message} ${text('active', actual)}`;
-    return key === 'recoveryNeeded' || key === 'rollbackFailed'
-      ? `${result}${['ja', 'zh', 'zh-Hant'].includes(locale) ? '。' : '. '}${COPY[locale].composerPaused}` : result;
+    if (key !== 'recoveryNeeded' && key !== 'rollbackFailed') return result;
+    const cjk = ['ja', 'zh', 'zh-Hant'].includes(locale);
+    const terminated = /[.。!?！？]$/.test(result);
+    const separator = terminated ? (cjk ? '' : ' ') : (cjk ? '。' : '. ');
+    return `${result}${separator}${COPY[locale].composerPaused}`;
   }
 
   function init() {
