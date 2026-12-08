@@ -1,44 +1,42 @@
 {
-  "_hinweis": [
-    "Vorlage. Fuer den Betrieb nach config.json kopieren und dort anpassen.",
-    "Die echte config.json wird von der Galerie weder ueberschrieben noch geloescht.",
-    "Striktes JSON: echte Kommentare (// oder /* */) sind NICHT erlaubt.",
-    "Erlaeuterungen stehen darum in Schluesseln, die mit _ beginnen - sie werden ignoriert.",
-    "Angezeigt werden so viele Kacheln wie im Array 'tiles' stehen: 0 bis 6.",
-    "Stehen mehr als 6 drin, werden nur die ersten 6 angezeigt."
+  "_notice": [
+    "Template. Copy to config.json in this directory and edit there.",
+    "The gallery never overwrites or deletes your config.json.",
+    "Strict JSON: real comments (// or /* */) are NOT allowed.",
+    "Explanations therefore live in keys starting with _ — they are ignored.",
+    "As many tiles are shown as entries in 'tiles': 0 to 6.",
+    "With more than six entries only the first six render."
   ],
-  "_felder": {
-    "label":   "Text auf der Kachel. Kurz halten (Richtwert 24 Zeichen), sonst bricht die Zeile.",
-    "prompt":  "Was passiert. Bei mode=send wird das gesendet, bei mode=fill ins Eingabefeld angehaengt.",
-    "mode":    "send = sofort senden ohne Rueckfrage | fill = nur einfuegen, Enter drueckst du selbst. Fehlt das Feld, gilt fill.",
-    "skill":   "Optional: Name eines Skills, z.B. moodle-kursbilder. Gesetzt = der Skill-Text wird erzwungen mitgeschickt, 'prompt' ist dann nur die Anweisung dazu. Leer oder weggelassen = freier Prompt.",
-    "tooltip": "Frei formulierbarer Text beim Drueberfahren. Kein Automatismus.",
-    "label_in_prompt": "Optional, Standard true. true = der Kachel-Text steht als erste Zeile im Feld, darunter die Frage. false = nur der Prompt.",
-    "icon":    "Name aus static/icons.js (65 Lucide-Icons), z.B. image, file-text, list-todo, book-open. Unbekannter Name = Kachel ohne Icon."
+  "_fields": {
+    "label": "Tile text. Keep it short (~24 characters) or the line wraps.",
+    "prompt": "What happens: sent in mode=send, appended to the composer in mode=fill.",
+    "mode": "send = submit immediately without confirmation | fill = insert only, you press Enter. Missing or unknown values fall back to fill.",
+    "skill": "Optional: name of a skill that exists on YOUR install (e.g. one you wrote). When set, that skill is force-loaded into the turn and 'prompt' becomes the instruction. Leave it out for a plain prompt.",
+    "tooltip": "Free-text hover hint. No automatic prompt preview.",
+    "label_in_prompt": "Optional, default true: the tile label is written as the first line, the prompt below it. false = send/insert the prompt alone.",
+    "icon": "Name from static/icons.js (65 Lucide icons), e.g. file-text, book-open, list-todo, image, calendar, search. Unknown names render without an icon.",
+    "show_even_if_hidden": "Optional, top level, default false. Core's 'hide new-chat suggestions' setting hides this grid on purpose (to avoid accidental taps, which matter with send tiles). Set true only if you want the tiles visible even when that setting is on."
   },
   "tiles": [
     {
-      "label": "Moodle-Quiz erstellen",
-      "tooltip": "Erzeugt Moodle-Quizfragen im Aiken-Format zum genannten Thema.",
-      "icon": "list-todo",
-      "skill": "moodle-quiz-generator",
-      "prompt": "Thema und Anzahl der Fragen: ",
-      "mode": "fill"
-    },
-    {
-      "label": "Moodle-Texte erstellen",
-      "tooltip": "Schreibt die Moodle-Trainingstexte fuer einen Kurs.",
+      "label": "Explain a file",
+      "tooltip": "Reads a file and explains what it does, in plain language.",
       "icon": "file-text",
-      "skill": "moodle-training-texte",
-      "prompt": "Kurs und Zielgruppe: ",
+      "prompt": "Which file should I explain? ",
       "mode": "fill"
     },
     {
-      "label": "Kursbild erstellen",
-      "tooltip": "Erzeugt ein Moodle-Kursbild nach Schrack-CI im Format 2:1.",
-      "icon": "image",
-      "skill": "moodle-kursbilder",
-      "prompt": "Kurs (Nummer oder Name): ",
+      "label": "Summarize",
+      "tooltip": "Condenses a text, a document or a conversation.",
+      "icon": "file-pen",
+      "prompt": "What should I summarize, and how long should the summary be? ",
+      "mode": "fill"
+    },
+    {
+      "label": "Plan a task",
+      "tooltip": "Breaks a task into steps with an order and open questions.",
+      "icon": "list-todo",
+      "prompt": "What needs planning, and by when? ",
       "mode": "fill"
     }
   ]

@@ -2,10 +2,10 @@
  * Uses the WebUI's own CSS variables so light, dark and skins stay consistent.
  */
 
-/* The core "hide suggestions" preference hides .suggestion-grid; the tiles must
- * stay visible regardless of that toggle, whatever order the preference is
- * applied in. */
-.empty-state.no-suggestions .suggestion-grid.pt-grid {
+/* Core's "hide new-chat suggestions" setting hides .suggestion-grid on purpose
+ * (it exists to avoid accidental taps). Only an explicit opt-in in config.json
+ * lifts it, so the operator decides. */
+.empty-state.no-suggestions .suggestion-grid.pt-grid.pt-force-show {
   display: grid !important;
 }
 
@@ -23,6 +23,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  min-height: 44px;
   padding: 12px 14px;
   background: var(--input-bg, var(--surface-subtle, transparent));
   border: 1px solid var(--border, rgba(128, 128, 128, 0.3));
@@ -36,16 +37,15 @@
   transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
 }
 
-.suggestion.pt-tile:hover,
-.suggestion.pt-tile:focus-visible {
+.suggestion.pt-tile:hover {
   background: var(--accent-bg);
   border-color: var(--accent-bg-strong, var(--border2, currentColor));
   color: var(--text, inherit);
-  outline: none;
 }
 
 .suggestion.pt-tile:focus-visible {
-  box-shadow: 0 0 0 2px var(--accent-bg-strong, rgba(128, 128, 128, 0.25));
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
 }
 
 .suggestion.pt-tile[data-pt-busy="1"] {
@@ -56,8 +56,15 @@
 /* Skill missing or composer unavailable: the tile stays clickable for a retry
  * but reports its state instead of firing silently. */
 .suggestion.pt-tile.pt-tile-error {
-  border-color: var(--danger, #c0392b);
-  color: var(--danger, #c0392b);
+  border-color: var(--danger, var(--error, #c0392b));
+  color: var(--danger, var(--error, #c0392b));
+}
+
+/* Core's geist-contrast skin forces colours on .suggestion with !important, so
+ * the error state needs matching weight to stay visible there. */
+:root[data-skin="geist-contrast"] .suggestion.pt-tile.pt-tile-error {
+  border-color: var(--danger, var(--error, #c0392b)) !important;
+  color: var(--danger, var(--error, #c0392b)) !important;
 }
 
 .pt-icon {
@@ -75,7 +82,7 @@
   padding: 8px 12px;
   max-width: min(760px, 92vw);
   border: 1px solid var(--border, rgba(128, 128, 128, 0.3));
-  border-left: 3px solid var(--danger, #c0392b);
+  border-left: 3px solid var(--danger, var(--error, #c0392b));
   border-radius: 8px;
   background: var(--surface-subtle, transparent);
   color: var(--muted, inherit);

@@ -1,8 +1,14 @@
 /* Prompt Tiles — configurable tiles on the empty-chat screen.
  *
- * Galerie-konform, keine Abhaengigkeiten, kein Sidecar.
- * Konfiguration: config.json im Extension-Wurzelverzeichnis (Server-Datei).
- * Siehe README.md fuer die Feldbeschreibung.
+ * No dependencies, no sidecar. Configuration: config.json in the extension root
+ * (a server-side file). See README.md for the field reference.
+ *
+ * Core contracts relied on (verified against Core master 3deba09):
+ *   - .suggestion-grid inside #emptyState is the starter-suggestion container
+ *   - li(name, size) from static/icons.js renders Lucide markup
+ *   - send() in static/messages.js submits the composer
+ *   - _forcedSkillDirectivePending in static/commands.js is the /use directive slot
+ *   - newSession() creates and opens a chat
  */
 (function () {
   'use strict';
@@ -19,16 +25,19 @@
   var MAX_TILES = 6;
   var GRID_SELECTOR = '.suggestion-grid';
   var EMPTY_STATE_ID = 'emptyState';
-  var MESSAGES_ID = 'msgInner';
   var NOTICE_CLASS = 'pt-notice';
   var APPLIED_FLAG = 'ptApplied';
-  var SCRUB_FLAG = 'ptScrubbed';
+  var FORCE_CLASS = 'pt-force-show';
 
   var state = {
     tiles: null,      // array when the config loaded cleanly
-    problem: null,    // string when the config could not be used
+    problem: null,    // string when the config is present but unusable
+    forceShow: false, // honour Core's hide-suggestions setting unless opted out
     rendered: false,
+    problemShown: false,
   };
+
+  var ownPending = null;
 
   function log() {
     try {
@@ -38,33 +47,21 @@
     } catch (_) { /* console may be unavailable */ }
   }
 
-  /* ---------------------------------------------------------------- config */
+  /* ---------------------------------------------------------------- session */
 
-  // Linear, no backtracking: the safety contract forbids unbounded regex over
-  // message text, and this runs on every rendered row.
-  function cutSkillEnvelope(text) {
-    var value = String(text == null ? '' : text);
-    var OVERRIDE = '[USER OVERRIDE]';
-    if (value.indexOf(OVERRIDE) === 0) {
-      var nl = value.indexOf('\n');
-      value = nl >= 0 ? value.slice(nl + 1) : '';
-    }
-    var OPEN = '[FORCED SKILL CONTEXT:';
-    var CLOSE = '[/FORCED SKILL CONTEXT]';
-    var guard = 0;
-    while (guard < 16) {
-      guard += 1;
-      var start = value.indexOf(OPEN);
-      if (start < 0) break;
-      var end = value.indexOf(CLOSE, start);
-      if (end < 0) {
-        value = value.slice(0, start);
-        break;
-      }
-      value = value.slice(0, start) + value.slice(end + CLOSE.length);
-    }
-    return value.replace(/^\s+/, '').replace(/\s+$/, '');
+  function currentSessionId() {
+    return (typeof S !== 'undefined' && S && S.session && S.session.session_id) || null;
   }
+
+  // Same binding as Core's cmdUse: never arm a directive without a session,
+  // otherwise Core applies it to whichever chat sends next.
+  function ensureSession() {
+    var sid = currentSessionId();
+    if (sid || typeof newSession !== 'function') return Promise.resolve(sid);
+    return Promise.resolve(newSession()).then(currentSessionId);
+  }
+
+  /* ---------------------------------------------------------------- config */
 
   function normalizeMode(value) {
     return String(value || '').trim().toLowerCase() === 'send' ? 'send' : 'fill';
@@ -76,18 +73,17 @@
     for (var i = 0; i < raw.length && out.length < MAX_TILES; i += 1) {
       var item = raw[i];
       if (!item || typeof item !== 'object') continue;
+      if (item.enabled === false) continue;
       var label = typeof item.label === 'string' ? item.label.trim() : '';
       if (!label) continue;
-      var prompt = typeof item.prompt === 'string' ? item.prompt : '';
       out.push({
         label: label,
-        prompt: prompt,
+        prompt: typeof item.prompt === 'string' ? item.prompt : '',
         mode: normalizeMode(item.mode),
         skill: typeof item.skill === 'string' ? item.skill.trim() : '',
         tooltip: typeof item.tooltip === 'string' ? item.tooltip.trim() : '',
         icon: typeof item.icon === 'string' ? item.icon.trim() : '',
         labelInPrompt: item.label_in_prompt !== false,
-        enabled: item.enabled !== false,
       });
     }
     return out;
@@ -95,16 +91,18 @@
 
   function loadConfig() {
     if (!CONFIG_URL) {
-      return Promise.resolve({ tiles: null, problem: 'Konfigurationspfad nicht ermittelbar.' });
+      return Promise.resolve({ tiles: null, problem: 'config path could not be resolved' });
     }
     return fetch(CONFIG_URL, { credentials: 'same-origin', cache: 'no-store' })
       .then(function (res) {
         if (res.status === 404) {
-          throw new Error('config.json fehlt (' + CONFIG_URL + ')');
+          // A gallery install ships no config.json. That is "not configured",
+          // not an error: keep Core's suggestions and stay quiet.
+          var missing = new Error('config.json not present');
+          missing.ptMissing = true;
+          throw missing;
         }
-        if (!res.ok) {
-          throw new Error('config.json nicht lesbar (HTTP ' + res.status + ')');
-        }
+        if (!res.ok) throw new Error('config.json not readable (HTTP ' + res.status + ')');
         return res.text();
       })
       .then(function (text) {
@@ -112,13 +110,28 @@
         try {
           data = JSON.parse(text);
         } catch (err) {
-          throw new Error('config.json ist kein gueltiges JSON: ' + err.message);
+          throw new Error('config.json is not valid JSON: ' + err.message);
         }
-        return { tiles: normalizeTiles(data) };
+        if (!data || typeof data !== 'object' || Array.isArray(data)
+            || !Array.isArray(data.tiles)) {
+          throw new Error('config.json: "tiles" must be an array');
+        }
+        var tiles = normalizeTiles(data);
+        var wanted = data.tiles.filter(function (t) {
+          return t && typeof t === 'object' && t.enabled !== false;
+        });
+        if (wanted.length && !tiles.length) {
+          throw new Error('config.json: no usable tile (every tile needs a non-empty "label")');
+        }
+        return { tiles: tiles, forceShow: data.show_even_if_hidden === true };
       })
       .catch(function (err) {
+        if (err && err.ptMissing) {
+          log('no config.json — core suggestions stay in place');
+          return { tiles: null, problem: null };
+        }
         log('config problem:', err && err.message);
-        return { tiles: null, problem: (err && err.message) || 'config.json nicht lesbar' };
+        return { tiles: null, problem: (err && err.message) || 'config.json not readable' };
       });
   }
 
@@ -157,63 +170,64 @@
     button.classList.add('pt-tile-error');
     button.setAttribute('aria-invalid', 'true');
     if (message) button.title = message;
-    showNotice(message || 'Kachel konnte nicht ausgefuehrt werden.');
+    showNotice(message || 'Tile could not be run.');
   }
 
   function forceSkill(name) {
-    // The forced-skill directive is a core-internal variable declared with `let`
-    // in static/commands.js. Classic scripts share one global lexical scope, so
-    // it is reachable here; `typeof` keeps us safe if core ever renames it.
-    return fetch('/api/skills/content?name=' + encodeURIComponent(name), {
-      credentials: 'same-origin',
-      cache: 'no-store',
-    })
-      .then(function (res) {
-        if (!res.ok) return null;
-        return res.json();
-      })
-      .then(function (detail) {
-        var content = detail && typeof detail.content === 'string' ? detail.content.trim() : '';
-        if (!content) return null;
-        var directive = "[USER OVERRIDE] You MUST follow the skill '" + name
-          + "' content provided below before responding to the next message.";
-        var payload = { name: name, directive: directive, content: content };
-        var sessionId = null;
-        try {
-          if (typeof S !== 'undefined' && S && S.session && S.session.session_id) {
-            sessionId = S.session.session_id;
-          }
-        } catch (_) { /* keep null */ }
-        try {
-          if (typeof _forcedSkillDirectivePending === 'undefined') return null;
-          _forcedSkillDirectivePending = {
-            sessionId: sessionId,
-            promise: Promise.resolve(payload),
-          };
-          return payload;
-        } catch (err) {
-          log('force skill unavailable:', err && err.message);
-          return null;
-        }
+    return ensureSession()
+      .then(function (sessionId) {
+        if (!sessionId) return null;
+        return fetch(new URL('api/skills/content?name=' + encodeURIComponent(name), document.baseURI), {
+          credentials: 'same-origin',
+          cache: 'no-store',
+        })
+          .then(function (res) { return res.ok ? res.json() : null; })
+          .then(function (detail) {
+            var content = detail && typeof detail.content === 'string' ? detail.content.trim() : '';
+            if (!content || currentSessionId() !== sessionId) return null;
+            var payload = {
+              name: name,
+              directive: "[USER OVERRIDE] You MUST follow the skill '" + name
+                + "' content provided below before responding to the next message.",
+              content: content,
+            };
+            if (typeof _forcedSkillDirectivePending === 'undefined') return null;
+            var pending = { sessionId: sessionId, promise: Promise.resolve(payload) };
+            _forcedSkillDirectivePending = pending;
+            ownPending = pending;
+            return payload;
+          });
       })
       .catch(function () { return null; });
   }
 
+  // Only ever clear a directive this extension armed — never one the user set
+  // with /use, and never one bound to another chat.
   function clearForcedSkill() {
     try {
-      if (typeof _forcedSkillDirectivePending !== 'undefined') {
+      if (ownPending && typeof _forcedSkillDirectivePending !== 'undefined'
+          && _forcedSkillDirectivePending === ownPending) {
         _forcedSkillDirectivePending = null;
       }
     } catch (_) { /* ignore */ }
+    ownPending = null;
   }
 
-  // Tile text first, the actual question below it: a bare question like
-  // "Kurs (Nummer oder Name): " carries no context for the agent or the reader.
+  // Tile text first, the question below it: a bare "Kurs (Nummer oder Name): "
+  // carries no context for the agent or the reader.
   function composeText(tile) {
     var prompt = String(tile && tile.prompt != null ? tile.prompt : '');
     var label = String(tile && tile.label ? tile.label : '').trim();
     if (!label || tile.labelInPrompt === false) return prompt;
     return label + '\n' + prompt;
+  }
+
+  function composerBusy() {
+    var input = document.getElementById('msg');
+    if (input && String(input.value || '').trim()) return true;
+    var files = (typeof S !== 'undefined' && S && Array.isArray(S.pendingFiles))
+      ? S.pendingFiles.length : 0;
+    return files > 0;
   }
 
   function fillComposer(text) {
@@ -253,12 +267,13 @@
     button.dataset.ptBusy = '1';
     button.classList.remove('pt-tile-error');
     button.removeAttribute('aria-invalid');
+    button.title = tile.tooltip || '';
     clearNotice();
 
     var skillStep = tile.skill
       ? forceSkill(tile.skill).then(function (payload) {
           if (!payload) {
-            markTileError(button, 'Skill "' + tile.skill + '" nicht gefunden oder nicht lesbar.');
+            markTileError(button, 'Skill "' + tile.skill + '" was not found or could not be read.');
             return false;
           }
           return true;
@@ -270,14 +285,16 @@
         if (!ok) return;
         if (!tile.skill) clearForcedSkill();
         var text = composeText(tile);
-        var done = tile.mode === 'send' ? sendPrompt(text) : fillComposer(text);
+        // A draft or staged attachments must never be replaced or sent by a tile.
+        var canSend = tile.mode === 'send' && !composerBusy();
+        var done = canSend ? sendPrompt(text) : fillComposer(text);
         if (!done) {
-          markTileError(button, 'Eingabefeld nicht gefunden.');
+          markTileError(button, 'Composer field not found.');
         }
       })
       .catch(function (err) {
         log('activate failed:', err && err.message);
-        markTileError(button, 'Kachel konnte nicht ausgefuehrt werden.');
+        markTileError(button, 'Tile could not be run.');
       })
       .then(function () {
         delete button.dataset.ptBusy;
@@ -317,13 +334,6 @@
     if (!grid) return false;
     if (grid.dataset[APPLIED_FLAG] === '1' && state.rendered) return false;
 
-    var empty = document.getElementById(EMPTY_STATE_ID);
-    if (empty) {
-      // The core "hide suggestions" preference hides .suggestion-grid; our tiles
-      // must stay visible regardless of that toggle.
-      empty.classList.remove('no-suggestions');
-    }
-
     var count = state.tiles.length;
     var frag = document.createDocumentFragment();
     for (var i = 0; i < count; i += 1) {
@@ -340,42 +350,15 @@
     }
     while (grid.firstChild) grid.removeChild(grid.firstChild);
     grid.classList.add('pt-grid');
+    // Core's hide-suggestions setting exists to avoid accidental taps, which is
+    // exactly the risk of a send tile. Respect it unless the operator opted out.
+    grid.classList.toggle(FORCE_CLASS, state.forceShow === true);
     grid.dataset.ptCount = String(count);
     grid.hidden = count === 0;
     if (count > 0) grid.appendChild(frag);
     state.rendered = true;
     grid.dataset[APPLIED_FLAG] = '1';
     return true;
-  }
-
-  /* --------------------------------------------------------------- bubbles */
-
-  function scrubRows(root) {
-    var scope = root && root.querySelectorAll ? root : document;
-    var rows = scope.querySelectorAll('.msg-row[data-role="user"]');
-    for (var i = 0; i < rows.length; i += 1) {
-      var row = rows[i];
-      if (row.dataset[SCRUB_FLAG] === '1') continue;
-      var changed = false;
-      var nodes = [];
-      if (document.createTreeWalker) {
-        var walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT, null);
-        while (walker.nextNode()) nodes.push(walker.currentNode);
-      }
-      for (var n = 0; n < nodes.length; n += 1) {
-        var node = nodes[n];
-        var value = node.nodeValue || '';
-        var hasOverride = value.indexOf('[USER OVERRIDE]') >= 0;
-        var hasEnvelope = value.indexOf('[FORCED SKILL CONTEXT:') >= 0;
-        if (!hasOverride && !hasEnvelope) continue;
-        var cleaned = cutSkillEnvelope(value);
-        if (cleaned !== value) {
-          node.nodeValue = cleaned;
-          changed = true;
-        }
-      }
-      if (changed) row.dataset[SCRUB_FLAG] = '1';
-    }
   }
 
   /* ------------------------------------------------------------- scheduling */
@@ -387,10 +370,9 @@
     var renderedNow = renderTiles();
     if (state.problem && !state.problemShown) {
       state.problemShown = true;
-      showNotice('Prompt Tiles: ' + state.problem + ' — Standard-Vorschlaege bleiben aktiv.');
+      showNotice('Prompt Tiles: ' + state.problem + ' — the default suggestions stay in place.');
     }
     if (renderedNow) clearNotice();
-    scrubRows(document);
   }
 
   function schedule() {
@@ -415,23 +397,16 @@
 
   function observe() {
     if (!observer) return;
-    var targets = [document.getElementById(EMPTY_STATE_ID), document.getElementById(MESSAGES_ID)];
-    for (var i = 0; i < targets.length; i += 1) {
-      if (!targets[i]) continue;
-      observer.observe(targets[i], { childList: true, subtree: true });
-    }
+    var host = document.getElementById(EMPTY_STATE_ID);
+    if (host) observer.observe(host, { childList: true, subtree: true });
   }
 
   function start() {
     observer = new MutationObserver(schedule);
     loadConfig().then(function (result) {
-      if (result.problem) {
-        state.problem = result.problem;
-        state.tiles = null;
-      } else {
-        state.tiles = result.tiles;
-        state.problem = null;
-      }
+      state.tiles = result.tiles;
+      state.problem = result.problem;
+      state.forceShow = result.forceShow === true;
       observe();
       schedule();
     });
@@ -448,22 +423,19 @@
     configUrl: CONFIG_URL,
     tiles: function () { return state.tiles; },
     problem: function () { return state.problem; },
-    cutSkillEnvelope: cutSkillEnvelope,
+    forceShow: function () { return state.forceShow; },
     composeText: composeText,
     normalizeTiles: normalizeTiles,
+    composerBusy: composerBusy,
     reload: function () {
       state.rendered = false;
       state.problemShown = false;
       var grid = document.querySelector(GRID_SELECTOR);
       if (grid) delete grid.dataset[APPLIED_FLAG];
       return loadConfig().then(function (result) {
-        if (result.problem) {
-          state.problem = result.problem;
-          state.tiles = null;
-        } else {
-          state.tiles = result.tiles;
-          state.problem = null;
-        }
+        state.tiles = result.tiles;
+        state.problem = result.problem;
+        state.forceShow = result.forceShow === true;
         schedule();
         return result;
       });
