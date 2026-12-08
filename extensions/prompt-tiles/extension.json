@@ -21,7 +21,12 @@
     "native_host_start_required": false,
     "native_host_autostart": "none"
   },
-  "screenshots": [],
+  "screenshots": [
+    "screenshots/empty-state-desktop-light.jpg",
+    "screenshots/empty-state-desktop-dark.jpg",
+    "screenshots/empty-state-phone-light.jpg",
+    "screenshots/empty-state-phone-dark.jpg"
+  ],
   "permissions": {
     "webui_api": {
       "read": [
