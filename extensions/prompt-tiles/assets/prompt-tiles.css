@@ -11,12 +11,21 @@
 
 .suggestion-grid.pt-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* auto-fit keeps three columns from collapsing into ~107px slivers when Core's
+   * centre column shrinks (sidebar and workspace panel open on a 1024px screen). */
+  grid-template-columns: repeat(auto-fit, minmax(max(180px, calc((100% - 20px) / 3)), 1fr));
   gap: 10px;
   margin-top: 14px;
   width: 100%;
-  max-width: min(760px, 92vw);
+  /* Core's floating workspace-panel toggle sits near the right edge; Core's own
+   * 400px column never reaches it, so keep the same distance. */
+  max-width: min(760px, calc(100% - 24px));
   flex-direction: row;
+}
+
+/* grid.hidden has to actually hide: the display rule above beats [hidden]. */
+.suggestion-grid.pt-grid[hidden] {
+  display: none;
 }
 
 .suggestion.pt-tile {
@@ -44,7 +53,7 @@
 }
 
 .suggestion.pt-tile:focus-visible {
-  outline: 2px solid var(--focus-ring);
+  outline: 2px solid var(--focus-ring-strong, var(--focus-ring));
   outline-offset: 2px;
 }
 
@@ -56,6 +65,14 @@
 /* Skill missing or composer unavailable: the tile stays clickable for a retry
  * but reports its state instead of firing silently. */
 .suggestion.pt-tile.pt-tile-error {
+  border-color: var(--danger, var(--error, #c0392b));
+  color: var(--danger, var(--error, #c0392b));
+}
+
+/* Core's light skin styles :hover on .suggestion with higher specificity, which
+ * would repaint the border while the text stays red. Keep both colours. */
+:root .suggestion.pt-tile.pt-tile-error:hover,
+:root .suggestion.pt-tile.pt-tile-error:focus-visible {
   border-color: var(--danger, var(--error, #c0392b));
   color: var(--danger, var(--error, #c0392b));
 }
@@ -77,10 +94,20 @@
   overflow-wrap: anywhere;
 }
 
+/* Send tiles act on a tap, so they carry a visible marker instead of relying on
+ * a hover tooltip that phones never show. */
+.pt-send-hint {
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
+  flex: 0 0 auto;
+  opacity: 0.65;
+}
+
 .pt-notice {
   margin-top: 10px;
   padding: 8px 12px;
-  max-width: min(760px, 92vw);
+  max-width: min(760px, calc(100% - 24px));
   border: 1px solid var(--border, rgba(128, 128, 128, 0.3));
   border-left: 3px solid var(--danger, var(--error, #c0392b));
   border-radius: 8px;
@@ -88,17 +115,4 @@
   color: var(--muted, inherit);
   font-size: 12px;
   line-height: 1.4;
-}
-
-@media (max-width: 720px) {
-  .suggestion-grid.pt-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 460px) {
-  .suggestion-grid.pt-grid {
-    grid-template-columns: minmax(0, 1fr);
-    max-width: 100%;
-  }
 }

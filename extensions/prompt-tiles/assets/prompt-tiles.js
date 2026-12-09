@@ -35,9 +35,12 @@
     forceShow: false, // honour Core's hide-suggestions setting unless opted out
     rendered: false,
     problemShown: false,
+    emptyVisible: false,
   };
 
   var ownPending = null;
+  var activationSeq = 0;
+  var STALE = { stale: true };
 
   function log() {
     try {
@@ -117,13 +120,15 @@
           throw new Error('config.json: "tiles" must be an array');
         }
         var tiles = normalizeTiles(data);
+        // Count everything that is not explicitly disabled: a list of strings or
+        // [null] must report a problem instead of silently emptying the screen.
         var wanted = data.tiles.filter(function (t) {
-          return t && typeof t === 'object' && t.enabled !== false;
+          return !(t && typeof t === 'object' && t.enabled === false);
         });
         if (wanted.length && !tiles.length) {
           throw new Error('config.json: no usable tile (every tile needs a non-empty "label")');
         }
-        return { tiles: tiles, forceShow: data.show_even_if_hidden === true };
+        return { tiles: tiles, problem: null, forceShow: data.show_even_if_hidden === true };
       })
       .catch(function (err) {
         if (err && err.ptMissing) {
@@ -173,37 +178,64 @@
     showNotice(message || 'Tile could not be run.');
   }
 
-  function forceSkill(name) {
-    return ensureSession()
-      .then(function (sessionId) {
-        if (!sessionId) return null;
-        return fetch(new URL('api/skills/content?name=' + encodeURIComponent(name), document.baseURI), {
-          credentials: 'same-origin',
-          cache: 'no-store',
-        })
-          .then(function (res) { return res.ok ? res.json() : null; })
-          .then(function (detail) {
-            var content = detail && typeof detail.content === 'string' ? detail.content.trim() : '';
-            if (!content || currentSessionId() !== sessionId) return null;
-            var payload = {
-              name: name,
-              directive: "[USER OVERRIDE] You MUST follow the skill '" + name
-                + "' content provided below before responding to the next message.",
-              content: content,
-            };
-            if (typeof _forcedSkillDirectivePending === 'undefined') return null;
-            var pending = { sessionId: sessionId, promise: Promise.resolve(payload) };
-            _forcedSkillDirectivePending = pending;
-            ownPending = pending;
-            return payload;
-          });
+  function fetchSkill(name, sessionId) {
+    var url = new URL('api/skills/content?name=' + encodeURIComponent(name), document.baseURI);
+    if (sessionId) url.searchParams.set('session_id', sessionId);
+    return fetch(url.href, { credentials: 'same-origin', cache: 'no-store' })
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (detail) {
+        return detail && typeof detail.content === 'string' ? detail.content.trim() : '';
+      })
+      .catch(function () { return ''; });
+  }
+
+  function armSkill(name, content, sessionId) {
+    try {
+      if (typeof _forcedSkillDirectivePending === 'undefined') return null;
+      var payload = {
+        name: name,
+        directive: "[USER OVERRIDE] You MUST follow the skill '" + name
+          + "' content provided below before responding to the next message.",
+        content: content,
+      };
+      var pending = { sessionId: sessionId, promise: Promise.resolve(payload) };
+      _forcedSkillDirectivePending = pending;
+      ownPending = pending;
+      // Tell the user a skill is waiting, the way Core's /use does.
+      try {
+        if (typeof showToast === 'function') {
+          showToast("Next turn: skill '" + name + "' will be forced.");
+        }
+      } catch (_) { /* optional in older cores */ }
+      return payload;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // Load the skill BEFORE creating a chat, so a missing skill never leaves an
+  // empty "Untitled" chat behind. The token drops stale work: fast clicks and a
+  // chat switch while the fetch is in flight must not arm the wrong skill or
+  // report a false "not found".
+  function forceSkill(name, token) {
+    return fetchSkill(name, currentSessionId())
+      .then(function (content) {
+        if (token !== activationSeq) return STALE;
+        if (!content) return null;
+        return ensureSession().then(function (sessionId) {
+          if (token !== activationSeq || !sessionId || currentSessionId() !== sessionId) {
+            return STALE;
+          }
+          return armSkill(name, content, sessionId);
+        });
       })
       .catch(function () { return null; });
   }
 
-  // Only ever clear a directive this extension armed — never one the user set
-  // with /use, and never one bound to another chat.
+  // Only ever clear a directive this extension armed for the CURRENT chat. A
+  // plain tile in another chat must not disarm the skill waiting in this one.
   function clearForcedSkill() {
+    if (ownPending && ownPending.sessionId !== currentSessionId()) return;
     try {
       if (ownPending && typeof _forcedSkillDirectivePending !== 'undefined'
           && _forcedSkillDirectivePending === ownPending) {
@@ -213,8 +245,8 @@
     ownPending = null;
   }
 
-  // Tile text first, the question below it: a bare "Kurs (Nummer oder Name): "
-  // carries no context for the agent or the reader.
+  // Tile text first, the question below it: a bare question such as
+  // "Class and topic: " carries no context for the agent or the reader.
   function composeText(tile) {
     var prompt = String(tile && tile.prompt != null ? tile.prompt : '');
     var label = String(tile && tile.label ? tile.label : '').trim();
@@ -265,13 +297,15 @@
   function activate(tile, button) {
     if (button.dataset.ptBusy === '1') return;
     button.dataset.ptBusy = '1';
+    var token = ++activationSeq;
     button.classList.remove('pt-tile-error');
     button.removeAttribute('aria-invalid');
     button.title = tile.tooltip || '';
     clearNotice();
 
     var skillStep = tile.skill
-      ? forceSkill(tile.skill).then(function (payload) {
+      ? forceSkill(tile.skill, token).then(function (payload) {
+          if (payload === STALE) return false;
           if (!payload) {
             markTileError(button, 'Skill "' + tile.skill + '" was not found or could not be read.');
             return false;
@@ -322,6 +356,19 @@
     label.className = 'pt-label';
     label.textContent = tile.label;
     button.appendChild(label);
+    if (tile.mode === 'send') {
+      // Touch users never see the tooltip: mark send tiles visually so a tap is
+      // not mistaken for a harmless fill.
+      var hint = iconMarkup('arrow-up', 12);
+      if (hint) {
+        var hintHolder = document.createElement('span');
+        hintHolder.className = 'pt-send-hint';
+        hintHolder.title = 'Sends immediately';
+        hintHolder.innerHTML = hint;
+        button.appendChild(hintHolder);
+      }
+      button.setAttribute('data-pt-mode', 'send');
+    }
     button.addEventListener('click', function () { activate(tile, button); });
     return button;
   }
@@ -367,6 +414,20 @@
   var observer = null;
 
   function apply() {
+    // Opening a new chat hides and shows #emptyState without rebuilding the
+    // tiles, so a red tile and its notice from the previous chat would linger.
+    var host = document.getElementById(EMPTY_STATE_ID);
+    var visible = !!(host && host.style.display !== 'none');
+    if (visible && !state.emptyVisible) {
+      clearNotice();
+      var flagged = document.querySelectorAll('.pt-tile-error');
+      for (var i = 0; i < flagged.length; i += 1) {
+        flagged[i].classList.remove('pt-tile-error');
+        flagged[i].removeAttribute('aria-invalid');
+      }
+    }
+    state.emptyVisible = visible;
+
     var renderedNow = renderTiles();
     if (state.problem && !state.problemShown) {
       state.problemShown = true;

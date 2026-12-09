@@ -94,6 +94,7 @@ function load({
   session = null,
   composerValue = '',
   pendingFiles = 0,
+  missingSkill = null,
 } = {}) {
   const grid = makeElement('div');
   for (let i = 0; i < coreButtons; i += 1) {
@@ -121,6 +122,10 @@ function load({
     fetch: async (url) => {
       if (String(url).includes('/api/skills/content')) {
         skillFetchCalls.push(String(url));
+        const requested = new URL(String(url)).searchParams.get('name');
+        if (missingSkill && requested === missingSkill) {
+          return { ok: false, status: 404, json: async () => ({}) };
+        }
         return { ok: true, status: 200, json: async () => ({ content: 'skill body of the named skill' }) };
       }
       if (configResponse === undefined) return { ok: false, status: 404, text: async () => '' };
@@ -154,7 +159,11 @@ function load({
   };
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
-  sandbox.newSession = async () => { sandbox.S.session = { session_id: 'created-session' }; };
+  sandbox.newSessionCount = 0;
+  sandbox.newSession = async () => {
+    sandbox.newSessionCount += 1;
+    sandbox.S.session = { session_id: 'created-session' };
+  };
   sandbox.send = () => { sandbox.sendCount += 1; };
   // Core declares this in static/commands.js; the extension only touches it when
   // it exists, so the stub has to provide it the way a real page does.
@@ -227,7 +236,15 @@ test('composed text puts the tile label above the question', () => {
 });
 
 test('the wrong config shape keeps the core suggestions and reports a problem', async () => {
-  const shapes = [{ tiles: 'x' }, { Tiles: [] }, [], null, { tiles: [{ prompt: 'no label' }] }];
+  const shapes = [
+    { tiles: 'x' },
+    { Tiles: [] },
+    [],
+    null,
+    { tiles: [{ prompt: 'no label' }] },
+    { tiles: ['Summarize', 'Translate'] },
+    { tiles: [null] },
+  ];
   for (const bad of shapes) {
     const { api, grid } = load({ configResponse: bad, coreButtons: 2 });
     const result = await api.reload();
@@ -342,4 +359,54 @@ test('a tile without a skill leaves a foreign directive alone', async () => {
     foreign,
     'a directive the extension did not arm must survive',
   );
+});
+
+test('an all-disabled list empties the grid on purpose, without a notice', async () => {
+  const { api, grid, emptyState } = load({
+    configResponse: { tiles: [{ label: 'A', prompt: 'a', enabled: false }] },
+    coreButtons: 2,
+  });
+  await api.reload();
+  await tick();
+
+  assert.equal(api.problem(), null, 'a deliberately empty list is not an error');
+  assert.equal(grid.childNodes.length, 0, 'Core starters make way for the empty grid');
+  assert.equal(grid.hidden, true);
+  const notices = emptyState.childNodes.filter((n) => n.className === 'pt-notice');
+  assert.equal(notices.length, 0);
+});
+
+test('a missing skill reports on the tile without creating a chat', async () => {
+  const { api, grid, sandbox } = load({
+    configResponse: CONFIG,
+    session: null,
+    missingSkill: 'worksheet-layout',
+  });
+  await api.reload();
+  await tick();
+
+  grid.childNodes[0].click();
+  await tick();
+
+  assert.equal(sandbox.newSessionCount, 0, 'no empty chat may be created for a missing skill');
+  assert.equal(grid.childNodes[0].classList.contains('pt-tile-error'), true);
+  assert.equal(sandbox.sendCount, 0);
+  assert.equal(sandbox._forcedSkillDirectivePending, null);
+});
+
+test('a send tile with a draft fills instead of sending', async () => {
+  const { api, grid, sandbox } = load({
+    configResponse: CONFIG,
+    composerValue: 'my own draft',
+  });
+  await api.reload();
+  await tick();
+
+  const sendTile = grid.childNodes[2];   // Lesson plan: mode send
+  sendTile.click();
+  await tick();
+
+  assert.equal(sandbox.sendCount, 0, 'a draft must never be submitted by a tile');
+  // The tile text was appended after the draft, not over it.
+  assert.match(sandbox.document?.getElementById?.('msg')?.value || '', /^my own draft/);
 });

@@ -62,14 +62,16 @@ Keys starting with `_` are ignored — that is where the comments live, because
 JSON does not allow real comments.
 
 **Tile count:** zero to six tiles are shown. With more than six entries, only the
-first six render. An explicit `{"tiles": []}` leaves the grid empty on purpose.
+first six render. An explicit `{"tiles": []}` leaves the grid empty on purpose, and
+so does a list in which every tile carries `"enabled": false`.
 
 ## Behaviour and safety
 
 - **`send` fires immediately, without confirmation.** That is the point of the
   tile — but it also means one click starts an agent run, including tool calls.
   Only use `send` for prompts that are ready as written; keep `fill` for prompts
-  that need input. The tooltip is the only pre-flight hint.
+  that need input. Send tiles carry a small arrow marker so they are recognisable
+  on touch, where the tooltip never shows.
 - **A draft or staged attachment is never destroyed.** When the composer is not
   empty, a `send` tile behaves like `fill`.
 - **`fill` never destroys existing text.** The tile prompt is appended after one
@@ -171,7 +173,7 @@ directive slot.
 
 ## Verification performed
 
-- `node --test scripts/test-prompt-tiles.mjs` — nine cases in `node:vm` against
+- `node --test scripts/test-prompt-tiles.mjs` — fourteen cases in `node:vm` against
   DOM stubs, no browser and no network:
   - config normalisation: six-tile cap, empty labels dropped, `mode` fallback,
     `label_in_prompt` default, `enabled: false` skipped;
