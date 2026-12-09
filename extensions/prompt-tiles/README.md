@@ -173,18 +173,24 @@ directive slot.
 
 ## Verification performed
 
-- `node --test scripts/test-prompt-tiles.mjs` — fourteen cases in `node:vm` against
+- `node --test scripts/test-prompt-tiles.mjs` — seventeen cases in `node:vm` against
   DOM stubs, no browser and no network:
   - config normalisation: six-tile cap, empty labels dropped, `mode` fallback,
     `label_in_prompt` default, `enabled: false` skipped;
   - composed prompt: label above the question, opt-out respected;
-  - wrong-shape config (`tiles` not an array, top-level array, `null`) keeps the
-    core suggestions and reports a problem;
-  - a config whose tiles are all unusable keeps the core suggestions;
+  - wrong-shape config (`tiles` not an array, top-level array, `null`, a list of
+    strings, `[null]`, tiles without labels) keeps the core suggestions and
+    reports a problem;
+  - an empty or all-disabled list empties the grid on purpose, without a notice;
   - a missing `config.json` keeps the seeded core buttons and reports nothing;
   - the render path produces tiles and marks the grid, without duplicating on
-    reload;
-  - an unbuildable tile never wipes the grid.
+    reload; `show_even_if_hidden` lifts the hide-suggestions class;
+  - an unbuildable tile never wipes the grid;
+  - a skill tile on a blank screen creates the chat and binds the directive to it,
+    resolving the skills URL against `document.baseURI`;
+  - a tile without a skill leaves a foreign directive alone;
+  - a missing skill reports on the tile without creating a chat;
+  - a send tile with a draft fills instead of sending.
 - `validate-extensions.mjs` and `scan-extension-safety.mjs` pass.
 
 ## License
