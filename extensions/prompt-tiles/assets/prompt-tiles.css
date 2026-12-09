@@ -28,6 +28,17 @@
   display: none;
 }
 
+/* auto-fill keeps three tracks, so one or two tiles would sit left of the axis
+ * the heading, logo and composer share. Cap the grid to the width actually used
+ * so it centres like they do. */
+.suggestion-grid.pt-grid[data-pt-count="1"] {
+  max-width: min(247px, calc(100% - 24px));
+}
+
+.suggestion-grid.pt-grid[data-pt-count="2"] {
+  max-width: min(504px, calc(100% - 24px));
+}
+
 .suggestion.pt-tile {
   display: flex;
   align-items: center;

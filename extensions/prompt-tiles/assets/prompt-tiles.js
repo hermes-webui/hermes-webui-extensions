@@ -376,8 +376,10 @@
       srHint.className = 'pt-sr';
       srHint.id = 'pt-send-hint-' + index;
       srHint.textContent = 'Sends immediately';
+      // The hidden span already joins the button's accessible name, so no
+      // aria-describedby: otherwise the cue is announced twice and it would
+      // replace the tooltip as the description.
       button.appendChild(srHint);
-      button.setAttribute('aria-describedby', srHint.id);
       button.setAttribute('data-pt-mode', 'send');
     }
     button.addEventListener('click', function () { activate(tile, button); });
@@ -476,6 +478,16 @@
   }
 
   function start() {
+    // Core announces a chat open BEFORE its network awaits (S.session only
+    // changes at the end), so a tile whose skill is still loading would call
+    // newSession() on the blank screen and cancel the chat the user clicked.
+    // Dropping the pending work here closes that window; the handler returns
+    // nothing, so it never affects Core's navigation.
+    if (typeof window.registerHermesSessionOpenHandler === 'function') {
+      window.registerHermesSessionOpenHandler(function (sid, _data, opts) {
+        if (opts && opts.preload === true && sid !== currentSessionId()) activationSeq += 1;
+      });
+    }
     observer = new MutationObserver(schedule);
     loadConfig().then(function (result) {
       state.tiles = result.tiles;

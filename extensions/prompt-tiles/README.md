@@ -173,7 +173,7 @@ directive slot.
 
 ## Verification performed
 
-- `node --test scripts/test-prompt-tiles.mjs` — eighteen cases in `node:vm` against
+- `node --test scripts/test-prompt-tiles.mjs` — nineteen cases in `node:vm` against
   DOM stubs, no browser and no network:
   - config normalisation: six-tile cap, empty labels dropped, `mode` fallback,
     `label_in_prompt` default, `enabled: false` skipped;
@@ -192,6 +192,8 @@ directive slot.
   - a missing skill reports on the tile without creating a chat;
   - a chat switch while a skill is still loading drops the click: nothing is
     armed, nothing is sent, no prompt lands in the other chat;
+  - a sidebar click made before Core switches the session (the preload hook) drops
+    the click too, so the chat the user opened is not replaced by a new one;
   - a send tile with a draft fills instead of sending.
 - `validate-extensions.mjs` and `scan-extension-safety.mjs` pass.
 

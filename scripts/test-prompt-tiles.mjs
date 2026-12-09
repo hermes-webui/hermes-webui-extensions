@@ -169,6 +169,9 @@ function load({
     sandbox.newSessionCount += 1;
     sandbox.S.session = { session_id: 'created-session' };
   };
+  // Core's extension hook: it announces a chat open before S.session changes.
+  sandbox.sessionOpenHandlers = [];
+  sandbox.registerHermesSessionOpenHandler = (fn) => { sandbox.sessionOpenHandlers.push(fn); };
   sandbox.send = () => { sandbox.sendCount += 1; };
   // Core declares this in static/commands.js; the extension only touches it when
   // it exists, so the stub has to provide it the way a real page does.
@@ -451,4 +454,28 @@ test('a chat switch while a skill loads drops the click silently', async () => {
   assert.equal(composer.value, '', 'no prompt may land in the other chat');
   assert.equal(grid.childNodes[0].classList.contains('pt-tile-error'), false,
     'a chat switch is not a skill error');
+});
+
+test('a sidebar click during the skill load drops the click (preload hook)', async () => {
+  const { api, grid, sandbox, composer, releaseSkill } = load({
+    configResponse: CONFIG,
+    session: null,           // blank start screen
+    holdSkillFetch: true,
+  });
+  await api.reload();
+  await tick();
+
+  grid.childNodes[0].click();                    // skill tile; request hangs
+  await tick();
+  // Core announces the chat open BEFORE it switches S.session, so the session
+  // is still null here — exactly the window the plain check cannot see.
+  sandbox.sessionOpenHandlers.forEach((fn) => fn('chat-B', null, { preload: true }));
+  releaseSkill();
+  await tick();
+
+  assert.equal(sandbox.newSessionCount, 0,
+    'the chat the user clicked must not be replaced by a new one');
+  assert.equal(sandbox._forcedSkillDirectivePending, null, 'nothing may be armed');
+  assert.equal(sandbox.sendCount, 0, 'nothing may be sent');
+  assert.equal(composer.value, '', 'the composer must stay untouched');
 });
