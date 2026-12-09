@@ -95,6 +95,7 @@ function load({
   composerValue = '',
   pendingFiles = 0,
   missingSkill = null,
+  holdSkillFetch = false,
 } = {}) {
   const grid = makeElement('div');
   for (let i = 0; i < coreButtons; i += 1) {
@@ -109,6 +110,7 @@ function load({
   composer.value = composerValue;
 
   const skillFetchCalls = [];
+  let holdResolve = null;
   const sandbox = {
     console,
     URL,
@@ -122,6 +124,9 @@ function load({
     fetch: async (url) => {
       if (String(url).includes('/api/skills/content')) {
         skillFetchCalls.push(String(url));
+        if (holdSkillFetch) {
+          await new Promise((resolve) => { holdResolve = resolve; });
+        }
         const requested = new URL(String(url)).searchParams.get('name');
         if (missingSkill && requested === missingSkill) {
           return { ok: false, status: 404, json: async () => ({}) };
@@ -170,7 +175,21 @@ function load({
   sandbox._forcedSkillDirectivePending = null;
   vm.createContext(sandbox);
   vm.runInContext(SRC, sandbox, { filename: 'prompt-tiles.js' });
-  return { api: sandbox.window.__promptTiles, grid, emptyState, composer, sandbox, skillFetchCalls };
+  return {
+    api: sandbox.window.__promptTiles,
+    grid,
+    emptyState,
+    composer,
+    sandbox,
+    skillFetchCalls,
+    releaseSkill: () => {
+      if (holdResolve) {
+        const resume = holdResolve;
+        holdResolve = null;
+        resume();
+      }
+    },
+  };
 }
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 40));
@@ -409,4 +428,27 @@ test('a send tile with a draft fills instead of sending', async () => {
   assert.equal(sandbox.sendCount, 0, 'a draft must never be submitted by a tile');
   // The tile text was appended after the draft, not over it.
   assert.match(sandbox.document?.getElementById?.('msg')?.value || '', /^my own draft/);
+});
+
+test('a chat switch while a skill loads drops the click silently', async () => {
+  const { api, grid, sandbox, composer, releaseSkill } = load({
+    configResponse: CONFIG,
+    session: 'chat-A',
+    holdSkillFetch: true,
+  });
+  await api.reload();
+  await tick();
+
+  grid.childNodes[0].click();                    // skill tile; the request hangs
+  await tick();
+  sandbox.S.session = { session_id: 'chat-B' };  // the user switches chats
+  releaseSkill();
+  await tick();
+
+  assert.equal(sandbox._forcedSkillDirectivePending, null,
+    'nothing may be armed for the chat the user switched to');
+  assert.equal(sandbox.sendCount, 0, 'nothing may be sent');
+  assert.equal(composer.value, '', 'no prompt may land in the other chat');
+  assert.equal(grid.childNodes[0].classList.contains('pt-tile-error'), false,
+    'a chat switch is not a skill error');
 });

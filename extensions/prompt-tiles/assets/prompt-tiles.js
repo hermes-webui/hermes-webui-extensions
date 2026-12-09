@@ -201,10 +201,10 @@
       var pending = { sessionId: sessionId, promise: Promise.resolve(payload) };
       _forcedSkillDirectivePending = pending;
       ownPending = pending;
-      // Tell the user a skill is waiting, the way Core's /use does.
+      // Tell the user a skill is waiting, with Core's own /use wording.
       try {
         if (typeof showToast === 'function') {
-          showToast("Next turn: skill '" + name + "' will be forced.");
+          showToast("Skill `" + name + "` will be used for next turn.");
         }
       } catch (_) { /* optional in older cores */ }
       return payload;
@@ -218,9 +218,13 @@
   // chat switch while the fetch is in flight must not arm the wrong skill or
   // report a false "not found".
   function forceSkill(name, token) {
-    return fetchSkill(name, currentSessionId())
+    // Remember the chat that was open when the tile was clicked: ensureSession()
+    // would otherwise return whichever chat the user switched to meanwhile, and
+    // the prompt would land there.
+    var startSid = currentSessionId();
+    return fetchSkill(name, startSid)
       .then(function (content) {
-        if (token !== activationSeq) return STALE;
+        if (token !== activationSeq || currentSessionId() !== startSid) return STALE;
         if (!content) return null;
         return ensureSession().then(function (sessionId) {
           if (token !== activationSeq || !sessionId || currentSessionId() !== sessionId) {
@@ -359,7 +363,7 @@
     if (tile.mode === 'send') {
       // Touch users never see the tooltip: mark send tiles visually so a tap is
       // not mistaken for a harmless fill.
-      var hint = iconMarkup('arrow-up', 12);
+      var hint = iconMarkup('arrow-up', 14);
       if (hint) {
         var hintHolder = document.createElement('span');
         hintHolder.className = 'pt-send-hint';
@@ -367,6 +371,13 @@
         hintHolder.innerHTML = hint;
         button.appendChild(hintHolder);
       }
+      // The SVG is aria-hidden, so give screen readers the cue in text form.
+      var srHint = document.createElement('span');
+      srHint.className = 'pt-sr';
+      srHint.id = 'pt-send-hint-' + index;
+      srHint.textContent = 'Sends immediately';
+      button.appendChild(srHint);
+      button.setAttribute('aria-describedby', srHint.id);
       button.setAttribute('data-pt-mode', 'send');
     }
     button.addEventListener('click', function () { activate(tile, button); });
@@ -420,6 +431,8 @@
     var visible = !!(host && host.style.display !== 'none');
     if (visible && !state.emptyVisible) {
       clearNotice();
+      // The notice must be able to come back on the next start screen.
+      state.problemShown = false;
       var flagged = document.querySelectorAll('.pt-tile-error');
       for (var i = 0; i < flagged.length; i += 1) {
         flagged[i].classList.remove('pt-tile-error');

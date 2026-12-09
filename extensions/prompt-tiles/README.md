@@ -173,7 +173,7 @@ directive slot.
 
 ## Verification performed
 
-- `node --test scripts/test-prompt-tiles.mjs` — seventeen cases in `node:vm` against
+- `node --test scripts/test-prompt-tiles.mjs` — eighteen cases in `node:vm` against
   DOM stubs, no browser and no network:
   - config normalisation: six-tile cap, empty labels dropped, `mode` fallback,
     `label_in_prompt` default, `enabled: false` skipped;
@@ -190,6 +190,8 @@ directive slot.
     resolving the skills URL against `document.baseURI`;
   - a tile without a skill leaves a foreign directive alone;
   - a missing skill reports on the tile without creating a chat;
+  - a chat switch while a skill is still loading drops the click: nothing is
+    armed, nothing is sent, no prompt lands in the other chat;
   - a send tile with a draft fills instead of sending.
 - `validate-extensions.mjs` and `scan-extension-safety.mjs` pass.
 

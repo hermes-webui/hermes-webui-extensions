@@ -11,9 +11,9 @@
 
 .suggestion-grid.pt-grid {
   display: grid;
-  /* auto-fit keeps three columns from collapsing into ~107px slivers when Core's
-   * centre column shrinks (sidebar and workspace panel open on a 1024px screen). */
-  grid-template-columns: repeat(auto-fit, minmax(max(180px, calc((100% - 20px) / 3)), 1fr));
+  /* auto-fill (not auto-fit) keeps the empty tracks, so one or two tiles stay a
+   * third of the row wide instead of stretching to 760/375px. */
+  grid-template-columns: repeat(auto-fill, minmax(max(180px, calc((100% - 20px) / 3)), 1fr));
   gap: 10px;
   margin-top: 14px;
   width: 100%;
@@ -101,7 +101,19 @@
   align-items: center;
   margin-left: auto;
   flex: 0 0 auto;
-  opacity: 0.65;
+}
+
+/* Screen-reader-only text for the send cue (the SVG is aria-hidden). */
+.pt-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .pt-notice {
