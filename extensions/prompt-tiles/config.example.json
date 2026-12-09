@@ -1,0 +1,44 @@
+{
+  "_notice": [
+    "Template. Copy to config.json in this directory and edit there.",
+    "The gallery never overwrites or deletes your config.json.",
+    "Strict JSON: real comments (// or /* */) are NOT allowed.",
+    "Explanations therefore live in keys starting with _ — they are ignored.",
+    "As many tiles are shown as entries in 'tiles': 0 to 6.",
+    "With more than six entries only the first six render. An explicit empty list,",
+    "or a list where every tile is 'enabled: false', leaves the grid empty on purpose."
+  ],
+  "_fields": {
+    "label": "Tile text. Keep it short (~24 characters) or the line wraps.",
+    "prompt": "What happens: sent in mode=send, appended to the composer in mode=fill.",
+    "mode": "send = submit immediately without confirmation | fill = insert only, you press Enter. Missing or unknown values fall back to fill.",
+    "skill": "Optional and deliberately absent below: this example works on a stock install with no extra skills. To force one of YOUR skills, add \"skill\": \"<name>\" to a tile. The skill must exist on your installation, otherwise the tile reports an error and sends nothing.",
+    "tooltip": "Free-text hover hint. No automatic prompt preview.",
+    "label_in_prompt": "Optional, default true: the tile label is written as the first line, the prompt below it. false = send/insert the prompt alone.",
+    "icon": "Name from static/icons.js (65 Lucide icons), e.g. file-text, book-open, list-todo, image, calendar, search. Unknown names render without an icon.",
+    "show_even_if_hidden": "Optional, top level, default false. Core's 'hide new-chat suggestions' setting hides this grid on purpose (to avoid accidental taps, which matter with send tiles). Set true only if you want the tiles visible even when that setting is on."
+  },
+  "tiles": [
+    {
+      "label": "Explain a file",
+      "tooltip": "Reads a file and explains what it does, in plain language.",
+      "icon": "file-text",
+      "prompt": "Which file should I explain? ",
+      "mode": "fill"
+    },
+    {
+      "label": "Summarize",
+      "tooltip": "Condenses a text, a document or a conversation.",
+      "icon": "file-pen",
+      "prompt": "What should I summarize, and how long should the summary be? ",
+      "mode": "fill"
+    },
+    {
+      "label": "Plan a task",
+      "tooltip": "Breaks a task into steps with an order and open questions.",
+      "icon": "list-todo",
+      "prompt": "What needs planning, and by when? ",
+      "mode": "fill"
+    }
+  ]
+}

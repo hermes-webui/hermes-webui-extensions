@@ -1,0 +1,56 @@
+{
+  "id": "prompt-tiles",
+  "name": "Prompt Tiles",
+  "description": "Replaces the empty-chat starter suggestions with up to six configurable prompt tiles. Each tile carries a label, a tooltip, an icon, a prompt, a mode (fill the composer or send immediately) and an optional skill that is force-loaded into the turn before the prompt is sent. Configuration lives in a server-side config.json next to the extension, so it survives updates and can differ per installation.",
+  "version": "0.1.0",
+  "author": "Robert Sack",
+  "assets": {
+    "scripts": [
+      "assets/prompt-tiles.js"
+    ],
+    "stylesheets": [
+      "assets/prompt-tiles.css"
+    ]
+  },
+  "capabilities": [
+    "manifest-bundle"
+  ],
+  "lifecycle": {
+    "webui_restart_required": false,
+    "sidecar_start_required": false,
+    "native_host_start_required": false,
+    "native_host_autostart": "none"
+  },
+  "screenshots": [
+    "screenshots/empty-state-desktop-light.jpg",
+    "screenshots/empty-state-desktop-dark.jpg",
+    "screenshots/empty-state-phone-light.jpg",
+    "screenshots/empty-state-phone-dark.jpg"
+  ],
+  "permissions": {
+    "webui_api": {
+      "read": [
+        "skills"
+      ],
+      "write": [
+        "chat"
+      ]
+    },
+    "webui_navigation": true,
+    "dom": {
+      "owned": true,
+      "mutates_core_views": true
+    },
+    "storage": {
+      "owned": [],
+      "shared_webui_keys": []
+    },
+    "loopback_sidecar": false,
+    "native_host": false,
+    "filesystem": {
+      "arbitrary": false,
+      "serves_bundled_assets": true
+    },
+    "network_external": false
+  }
+}
