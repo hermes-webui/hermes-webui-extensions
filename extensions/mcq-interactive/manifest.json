@@ -1,0 +1,12 @@
+{
+  "extensions": [
+    {
+      "id": "mcq-interactive",
+      "name": "Interactive MCQ Widget",
+      "description": "Turns English & Bengali MCQ lists in assistant replies into interactive click-to-select cards with KaTeX support and batch submit.",
+      "scripts": [
+        "assets/mcq-interactive.js"
+      ]
+    }
+  ]
+}
