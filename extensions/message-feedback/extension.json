@@ -1,0 +1,49 @@
+{
+  "id": "message-feedback",
+  "name": "Message Feedback",
+  "description": "Adds inline emoji reaction buttons (Like, Dislike, Love, Confused, Skeptical) to assistant message footers, saved per session in your browser.",
+  "version": "1.0.0",
+  "author": "Kanad590",
+  "assets": {
+    "scripts": [
+      "assets/message-feedback.js"
+    ],
+    "stylesheets": [
+      "assets/message-feedback.css"
+    ]
+  },
+  "capabilities": [
+    "manifest-bundle"
+  ],
+  "lifecycle": {
+    "webui_restart_required": false,
+    "sidecar_start_required": false,
+    "native_host_start_required": false,
+    "native_host_autostart": "none"
+  },
+  "screenshots": [],
+  "permissions": {
+    "webui_api": {
+      "read": [],
+      "write": []
+    },
+    "webui_navigation": false,
+    "dom": {
+      "owned": true,
+      "mutates_core_views": true
+    },
+    "storage": {
+      "owned": [
+        "hermes-webui-message-feedback-v1"
+      ],
+      "shared_webui_keys": []
+    },
+    "loopback_sidecar": false,
+    "native_host": false,
+    "filesystem": {
+      "arbitrary": false,
+      "serves_bundled_assets": true
+    },
+    "network_external": false
+  }
+}
