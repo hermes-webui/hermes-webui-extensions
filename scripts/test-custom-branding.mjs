@@ -248,10 +248,19 @@ test('save timeout aborts a pending fetch, invalidates the ETag and retains the 
   assert.ok(button(w,'Refresh shared settings'));
   const status=w.document.querySelector('.hwx-branding-save-status');
   assert.equal(status.getAttribute('role'),'status');assert.equal(status.getAttribute('aria-live'),'polite');
+  assert.equal(status.isConnected,true);
   assert.equal(w.document.querySelectorAll('.hwx-branding-save-status').length,1);
+  const statusUpdates=[], removedStatus=[];
+  const observer=new w.MutationObserver(records=>records.forEach(record=>{
+    if(record.target===status)statusUpdates.push(status.isConnected);
+    if([...record.removedNodes].includes(status))removedStatus.push(true);
+  }));
+  observer.observe(w.document.querySelector('.hwx-branding-picker'),{childList:true,subtree:true,characterData:true});
   button(w,'Refresh shared settings').click();await tick();
   assert.match(status.textContent,/earlier change may already be live/);
   assert.equal(w.document.querySelector('.hwx-branding-save-status'),status,'the live region node must persist across picker rebuilds');
+  assert.equal(status.isConnected,true);assert.ok(statusUpdates.length>0&&statusUpdates.every(Boolean));
+  assert.deepEqual(removedStatus,[]);observer.disconnect();
 }));
 test('save timeout also covers a response body that never finishes',()=>use({shortTimeouts:true},async({w,open,setReply})=>{
   await open();nameInput(w).value='Body draft';nameInput(w).dispatchEvent(new w.Event('input'));
@@ -346,7 +355,8 @@ test('one recovery action stays by the status and announces its loading state',(
   button(w,'Save').click();await tick();
   const status=w.document.querySelector('.hwx-branding-save-status');
   const recovery=button(w,'Refresh shared settings');
-  assert.ok(status.compareDocumentPosition(recovery)&w.Node.DOCUMENT_POSITION_FOLLOWING);
+  assert.ok(recovery.closest('.hwx-branding-section--shared'));
+  assert.equal(status.parentElement,w.document.querySelector('.hwx-branding-picker'));
   recovery.focus();recovery.click();await tick();
   assert.equal(button(w,'Refreshing…').disabled,false);
   finish({status:200,value:state,etag:'"recovered"'});await tick();

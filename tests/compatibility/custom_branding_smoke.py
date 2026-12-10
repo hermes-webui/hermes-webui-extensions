@@ -97,15 +97,22 @@ def save_contrast_samples(page):
         if (!alpha) return {rgb: [0, 0, 0], alpha: 0};
         return {rgb: front.rgb.map((v, i) => (v * front.alpha + back.rgb[i] * back.alpha * (1 - front.alpha)) / alpha), alpha};
       };
+      const composeLayers = layers => layers.slice().reverse().reduce(
+        (back, front) => composite(front, back), {rgb: [255, 255, 255], alpha: 1});
+      const probe = composeLayers([color('rgba(255, 0, 0, .5)'), color('rgb(0, 0, 0)')]);
+      if (Math.abs(probe.rgb[0] - 127.5) > .01 || probe.rgb[1] !== 0 || probe.rgb[2] !== 0) {
+        throw new Error('RGBA compositing order regression: ' + JSON.stringify(probe));
+      }
       const luminance = value => value.map(channel => {
         channel /= 255;
         return channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4;
       }).reduce((sum, channel, index) => sum + channel * [.2126, .7152, .0722][index], 0);
       const style = getComputedStyle(button);
-      let background = {rgb: [255, 255, 255], alpha: 1};
+      const layers = [];
       for (let node = button; node && node !== document; node = node.parentElement) {
-        background = composite(color(getComputedStyle(node).backgroundColor), background);
+        layers.push(color(getComputedStyle(node).backgroundColor));
       }
+      const background = composeLayers(layers);
       const foreground = composite(color(style.color), background);
       const a = luminance(foreground.rgb), b = luminance(background.rgb);
       return {skin: state.skin, mode: state.mode, hovered: state.hovered,
