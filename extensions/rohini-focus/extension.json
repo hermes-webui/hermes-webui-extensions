@@ -1,0 +1,46 @@
+{
+  "id": "rohini-focus",
+  "name": "Rohini Focus",
+  "description": "Editorial anti-AI-slop color themes for deep reading sessions: Rohini Vellum (warm cream light) and Tapas Obsidian (low-glare charcoal dark), registered via Settings → Appearance.",
+  "version": "1.0.0",
+  "author": "Kanad590",
+  "assets": {
+    "scripts": [
+      "assets/rohini-focus.js"
+    ],
+    "stylesheets": []
+  },
+  "capabilities": [
+    "manifest-bundle"
+  ],
+  "lifecycle": {
+    "webui_restart_required": false,
+    "sidecar_start_required": false,
+    "native_host_start_required": false,
+    "native_host_autostart": "none"
+  },
+  "screenshots": [],
+  "permissions": {
+    "webui_api": {
+      "read": [],
+      "write": []
+    },
+    "webui_navigation": false,
+    "dom": {
+      "owned": false,
+      "mutates_core_views": false
+    },
+    "storage": {
+      "owned": [],
+      "shared_webui_keys": []
+    },
+    "loopback_sidecar": false,
+    "native_host": false,
+    "filesystem": {
+      "arbitrary": false,
+      "serves_bundled_assets": true
+    },
+    "network_external": false,
+    "registers_skin": true
+  }
+}

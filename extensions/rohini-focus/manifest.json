@@ -1,0 +1,13 @@
+{
+  "extensions": [
+    {
+      "id": "rohini-focus",
+      "name": "Rohini Focus",
+      "description": "Warm parchment/vellum light (Rohini Vellum) and muted obsidian dark (Tapas Obsidian) editorial focus skins registered into Settings → Appearance.",
+      "scripts": [
+        "assets/rohini-focus.js"
+      ],
+      "stylesheets": []
+    }
+  ]
+}
