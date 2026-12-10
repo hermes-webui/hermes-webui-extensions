@@ -168,12 +168,9 @@
   max-height: calc(100dvh - 16px);
   overflow-y: auto;
 }
-.hwx-branding-picker-content { display: contents; }
-.hwx-branding-title { order: 0; }
-.hwx-branding-section--shared { order: 1; }
-.hwx-branding-save-status { order: 2; }
-.hwx-branding-personal-content,
-.hwx-branding-section--personal { order: 3; }
+.hwx-branding-picker-content,
+.hwx-branding-picker-extras { display: contents; }
+.hwx-branding-section--shared[hidden] { display: none; }
 .hwx-branding-picker p { margin: 4px 0; font-size: 12px; }
 .hwx-branding-picker label { display: block; font-size: 13px; }
 .hwx-branding-picker input[type=text] {

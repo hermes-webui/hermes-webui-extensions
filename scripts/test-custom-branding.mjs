@@ -253,7 +253,7 @@ test('save timeout aborts a pending fetch, invalidates the ETag and retains the 
   const statusUpdates=[], removedStatus=[];
   const observer=new w.MutationObserver(records=>records.forEach(record=>{
     if(record.target===status)statusUpdates.push(status.isConnected);
-    if([...record.removedNodes].includes(status))removedStatus.push(true);
+    if([...record.removedNodes].some(node=>node===status||node.contains?.(status)))removedStatus.push(true);
   }));
   observer.observe(w.document.querySelector('.hwx-branding-picker'),{childList:true,subtree:true,characterData:true});
   button(w,'Refresh shared settings').click();await tick();
@@ -355,8 +355,14 @@ test('one recovery action stays by the status and announces its loading state',(
   button(w,'Save').click();await tick();
   const status=w.document.querySelector('.hwx-branding-save-status');
   const recovery=button(w,'Refresh shared settings');
-  assert.ok(recovery.closest('.hwx-branding-section--shared'));
-  assert.equal(status.parentElement,w.document.querySelector('.hwx-branding-picker'));
+  const section=recovery.closest('.hwx-branding-section--shared');
+  const save=button(w,'Save');
+  assert.ok(section);
+  assert.equal(status.parentElement,section);
+  assert.ok(save.compareDocumentPosition(status)&w.Node.DOCUMENT_POSITION_FOLLOWING);
+  assert.ok(status.compareDocumentPosition(recovery)&w.Node.DOCUMENT_POSITION_FOLLOWING);
+  const tabStops=[...section.querySelectorAll('button:not(:disabled), input:not(:disabled)')];
+  assert.ok(tabStops.indexOf(save)<tabStops.indexOf(recovery));
   recovery.focus();recovery.click();await tick();
   assert.equal(button(w,'Refreshing…').disabled,false);
   finish({status:200,value:state,etag:'"recovered"'});await tick();

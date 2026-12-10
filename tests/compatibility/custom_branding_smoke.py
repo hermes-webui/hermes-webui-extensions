@@ -589,6 +589,57 @@ extensions.install_extension('custom-branding','https://hermes-webui.github.io/h
                         page.locator(".hwx-branding-save-status").filter(
                             has_text="Changed elsewhere"
                         ).wait_for()
+                        for width, height in ((1440, 900), (390, 664), (390, 480)):
+                            page.set_viewport_size({"width": width, "height": height})
+                            status = page.locator(".hwx-branding-save-status")
+                            recovery = page.get_by_role(
+                                "button", name="Refresh shared settings", exact=True
+                            )
+                            assert status.evaluate("(e)=>e.parentElement.matches('.hwx-branding-section--shared')")
+                            order = page.evaluate("""() => {
+                              const section = document.querySelector('.hwx-branding-section--shared');
+                              const save = section.querySelector('.hwx-branding-btn--primary');
+                              const status = section.querySelector('.hwx-branding-save-status');
+                              const recovery = [...section.querySelectorAll('button')].find(e=>e.textContent==='Refresh shared settings');
+                              const rect = e => { const r=e.getBoundingClientRect(); return {top:r.top,bottom:r.bottom}; };
+                              const stops = [...section.querySelectorAll('button:not(:disabled),input:not(:disabled)')]
+                                .filter(e=>e.getClientRects().length);
+                              const index = stops.indexOf(recovery);
+                              return {saveBeforeStatus:!!(save.compareDocumentPosition(status)&Node.DOCUMENT_POSITION_FOLLOWING),
+                                statusBeforeRecovery:!!(status.compareDocumentPosition(recovery)&Node.DOCUMENT_POSITION_FOLLOWING),
+                                save:rect(save),status:rect(status),recovery:rect(recovery),
+                                hasPreviousStop:index>0, picker:rect(document.querySelector('.hwx-branding-picker'))};
+                            }""")
+                            assert order["saveBeforeStatus"] and order["statusBeforeRecovery"], order
+                            assert order["hasPreviousStop"], order
+                            recovery.scroll_into_view_if_needed()
+                            recovery.focus()
+                            page.evaluate("new Promise(resolve=>requestAnimationFrame(resolve))")
+                            visible_bounds(page)
+                            boxes = page.evaluate("""() => {
+                              const s=document.querySelector('.hwx-branding-section--shared');
+                              const picker=document.querySelector('.hwx-branding-picker').getBoundingClientRect();
+                              const rect=e=>{const r=e.getBoundingClientRect();return {top:r.top,bottom:r.bottom};};
+                              const status=rect(s.querySelector('.hwx-branding-save-status'));
+                              const recovery=rect([...s.querySelectorAll('button')].find(e=>e.textContent==='Refresh shared settings'));
+                              return {save:rect(s.querySelector('.hwx-branding-btn--primary')),
+                                status,recovery,
+                                statusVisible:status.top>=picker.top&&status.bottom<=picker.bottom,
+                                recoveryVisible:recovery.top>=picker.top&&recovery.bottom<=picker.bottom};
+                            }""")
+                            assert boxes["save"]["top"] < boxes["status"]["top"] < boxes["recovery"]["top"], boxes
+                            assert boxes["statusVisible"] and boxes["recoveryVisible"], boxes
+                            page.evaluate("""() => {
+                              const section=document.querySelector('.hwx-branding-section--shared');
+                              const recovery=[...section.querySelectorAll('button')].find(e=>e.textContent==='Refresh shared settings');
+                              const stops=[...section.querySelectorAll('button:not(:disabled),input:not(:disabled)')].filter(e=>e.getClientRects().length);
+                              const index=stops.indexOf(recovery); if(index<1) throw new Error('No keyboard predecessor for recovery');
+                              stops[index-1].focus();
+                            }""")
+                            page.keyboard.press("Tab")
+                            assert recovery.evaluate("e=>e===document.activeElement")
+                        page.set_viewport_size({"width": 1440, "height": 900})
+                        page.evaluate("new Promise(resolve=>requestAnimationFrame(resolve))")
                         assert (
                             page.locator("#hwxSharedName").input_value()
                             == "Unsaved draft"

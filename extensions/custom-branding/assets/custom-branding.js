@@ -61,6 +61,8 @@
   let reading = false;
   let saveMessage = '';
   let unknownWriteOutcome = false;
+  let sharedSectionNode = null;
+  let pickerExtrasNode = null;
   let draft = null;
   let draftDirty = false;
   let previewURL = '';
@@ -501,6 +503,8 @@
     const info = document.createElement('p'); section.appendChild(info);
     if (!management.can_manage) {
       info.textContent = 'Turn on WebUI password protection and sign in as owner to change shared branding.';
+      const statusSlot = document.createElement('span'); statusSlot.className = 'hwx-branding-save-status-slot';
+      section.appendChild(statusSlot);
       return section;
     }
     ensureDraft();
@@ -508,6 +512,11 @@
       "Shared branding isn't active on this server.";
     const disabled = busy || !etag;
     const providerMissing = !management.provider_available;
+    if (readError) {
+      const note = document.createElement('p');
+      note.textContent = "Shared branding isn't available right now.";
+      section.appendChild(note);
+    }
     function button(text, action, unavailable = false) {
       const btn = document.createElement('button');
       btn.type = 'button'; btn.className = 'hwx-branding-btn'; btn.textContent = text;
@@ -572,12 +581,9 @@
     const save = button('Save', () => writeShared(), disabled || providerMissing || (!!draft.file && !management.can_upload));
     save.dataset.focusKey = 'shared-save';
     save.classList.add('hwx-branding-btn--primary');
+    const statusSlot = document.createElement('span'); statusSlot.className = 'hwx-branding-save-status-slot';
+    section.appendChild(statusSlot);
     if (!etag) {
-      if (readError) {
-        const note = document.createElement('p');
-        note.textContent = "Shared branding isn't available right now.";
-        section.appendChild(note);
-      }
       const recovery = button(reading ? 'Refreshing…' : readError ? 'Retry' : 'Refresh shared settings', readShared);
       recovery.dataset.focusKey = 'shared-recovery';
     }
@@ -632,15 +638,37 @@
     status.textContent = saveMessage;
     status.classList.toggle('hwx-branding-save-status--error', !!saveMessage && !busy && !etag);
   }
-  function buildPickerBody() {
-    const frag = document.createDocumentFragment();
+  function updateSharedSection() {
+    if (!sharedSectionNode) return;
+    sharedSectionNode.hidden = !management;
+    if (!management) return;
+    const fresh = sharedSection();
+    const status = getSaveStatusNode();
+    for (const child of [...sharedSectionNode.childNodes]) {
+      if (child !== status) child.remove();
+    }
+    let afterStatus = false;
+    for (const child of [...fresh.childNodes]) {
+      if (child.classList?.contains('hwx-branding-save-status-slot')) {
+        afterStatus = true;
+      } else if (afterStatus) {
+        sharedSectionNode.appendChild(child);
+      } else {
+        sharedSectionNode.insertBefore(child, status);
+      }
+    }
+  }
+  function buildPickerTitle() {
     const title = document.createElement('div'); title.className = 'hwx-branding-title';
     const label = document.createElement('span'); label.textContent = 'Custom Branding'; title.appendChild(label);
     const close = document.createElement('button');
     close.type = 'button'; close.className = 'hwx-branding-btn hwx-branding-close'; close.textContent = '×';
     close.setAttribute('aria-label', 'Close'); close.addEventListener('click', closePicker);
-    title.appendChild(close); frag.appendChild(title);
-    if (management) frag.appendChild(sharedSection());
+    title.appendChild(close);
+    return title;
+  }
+  function buildPickerBody() {
+    const frag = document.createDocumentFragment();
     if (readError && !management) {
       const retry = document.createElement('div');
       const note = document.createElement('p'); note.setAttribute('role', 'status');
@@ -678,9 +706,9 @@
     const focused = picker.contains(active);
     const focusKey = (focused && active.dataset?.focusKey) || requestedFocusKey;
     const fallbackKey = (focused && active.dataset?.focusFallback) || requestedFocusFallback;
-    const content = picker.querySelector('.hwx-branding-picker-content');
-    if (!content) return;
-    content.replaceChildren(buildPickerBody());
+    if (!pickerExtrasNode) return;
+    updateSharedSection();
+    pickerExtrasNode.replaceChildren(buildPickerBody());
     updateSaveStatus();
     position(lastAnchor);
     requestedFocusKey = null;
@@ -706,9 +734,17 @@
     // Light dismiss; no aria-modal claim because Tab can leave the picker.
     picker.setAttribute('tabindex', '-1');
     const content = document.createElement('div'); content.className = 'hwx-branding-picker-content';
-    content.appendChild(buildPickerBody()); picker.appendChild(content);
-    picker.appendChild(getSaveStatusNode());
-    document.body.appendChild(picker); updateSaveStatus(); position(anchor); focusPicker();
+    content.appendChild(buildPickerTitle());
+    if (!sharedSectionNode) {
+      sharedSectionNode = document.createElement('section');
+      sharedSectionNode.className = 'hwx-branding-section hwx-branding-section--shared';
+      sharedSectionNode.appendChild(getSaveStatusNode());
+    }
+    content.appendChild(sharedSectionNode);
+    pickerExtrasNode = document.createElement('div'); pickerExtrasNode.className = 'hwx-branding-picker-extras';
+    content.appendChild(pickerExtrasNode);
+    picker.appendChild(content);
+    document.body.appendChild(picker); rebuildPicker(); updateSaveStatus(); position(anchor); focusPicker();
     readShared();
     window.addEventListener('resize', reposition);
     document.addEventListener('pointerdown', outside, true);
