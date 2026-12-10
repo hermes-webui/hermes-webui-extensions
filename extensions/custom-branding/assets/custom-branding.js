@@ -58,6 +58,7 @@
   let configureRegistered = false;
   let readEpoch = 0;
   let readError = false;
+  let reading = false;
   let saveMessage = '';
   let unknownWriteOutcome = false;
   let draft = null;
@@ -71,8 +72,10 @@
       adopt: management.config.manages_instance_name, enabled: management.config.enabled, file: null};
   }
   async function readShared() {
-    if (busy) return;
+    if (busy || reading) return;
     const epoch = ++readEpoch;
+    reading = true;
+    rebuildPicker();
     etag = null;
     try {
       const response = await fetch(endpoint(), {cache: 'no-store', credentials: 'same-origin'});
@@ -95,7 +98,7 @@
       if (epoch !== readEpoch) return;
       readError = true;
     } finally {
-      if (epoch === readEpoch) { applyAll(); rebuildPicker(); }
+      if (epoch === readEpoch) { reading = false; applyAll(); rebuildPicker(); }
     }
   }
   async function postShared(patch, image = false, operation) {
@@ -112,6 +115,8 @@
         method: 'POST', credentials: 'same-origin', cache: 'no-store', headers,
         body: image ? patch : JSON.stringify(patch), signal: operation.controller.signal
       });
+      operation.responseReceived = true;
+      operation.responseStatus = response.status;
       if (operation.cancelled || operation.controller.signal.aborted) throw new Error('cancelled');
       if (!response.ok) throw new Error(response.status === 412 ?
         'Changed elsewhere. Refresh shared settings, review your draft, then save again.' :
@@ -165,6 +170,7 @@
       saveMessage = (operation.imageSaved ? 'Image saved; the remaining changes could not be confirmed. ' : '') +
         (error.message.startsWith('Changed elsewhere') ? error.message :
           'Save could not be confirmed. Refresh shared settings before trying again.');
+      if (operation.responseStatus !== 412) unknownWriteOutcome = true;
     } finally {
       if (activeWrite === operation) {
         activeWrite = null;
@@ -378,10 +384,11 @@
       unknownWriteOutcome = true;
       activeWrite = null;
       busy = false;
-      etag = null;
-      ++readEpoch;
     }
     if (picker) { picker.remove(); picker = null; }
+    etag = null;
+    reading = false;
+    ++readEpoch;
     if (repositionFrame) window.cancelAnimationFrame(repositionFrame);
     repositionFrame = 0; previousAnchorRect = null; stableAnchorFrames = 0;
     if (configureResolve) { const finish = configureResolve; configureResolve = null; finish(); }
@@ -565,10 +572,18 @@
     const save = button('Save', () => writeShared(), disabled || providerMissing || (!!draft.file && !management.can_upload));
     save.dataset.focusKey = 'shared-save';
     save.classList.add('hwx-branding-btn--primary');
-    const status = document.createElement('div'); status.className = 'hwx-branding-save-status';
-    status.setAttribute('role', 'status'); status.textContent = saveMessage;
+    const status = getSaveStatusNode();
+    status.textContent = saveMessage;
     status.classList.toggle('hwx-branding-save-status--error', !busy && !etag); section.appendChild(status);
-    if (!etag && !readError) button('Refresh shared settings', readShared);
+    if (!etag) {
+      if (readError) {
+        const note = document.createElement('p');
+        note.textContent = "Shared branding isn't available right now.";
+        section.appendChild(note);
+      }
+      const recovery = button(reading ? 'Refreshing…' : readError ? 'Retry' : 'Refresh shared settings', readShared);
+      recovery.dataset.focusKey = 'shared-recovery';
+    }
     if (providerMissing && management.config.enabled) button('Disable sharing', () => {
       writeSharedDisabled();
     }, disabled);
@@ -595,6 +610,7 @@
       if (!operation.cancelled) {
         etag = null;
         saveMessage = 'Save could not be confirmed. Refresh shared settings before trying again.';
+        if (operation.responseStatus !== 412) unknownWriteOutcome = true;
       }
     } finally {
       if (activeWrite === operation) {
@@ -603,6 +619,16 @@
         rebuildPicker();
       }
     }
+  }
+  let saveStatusNode = null;
+  function getSaveStatusNode() {
+    if (!saveStatusNode) {
+      saveStatusNode = document.createElement('div');
+      saveStatusNode.className = 'hwx-branding-save-status';
+      saveStatusNode.setAttribute('role', 'status');
+      saveStatusNode.setAttribute('aria-live', 'polite');
+    }
+    return saveStatusNode;
   }
   function buildPickerBody() {
     const frag = document.createDocumentFragment();
@@ -613,12 +639,13 @@
     close.setAttribute('aria-label', 'Close'); close.addEventListener('click', closePicker);
     title.appendChild(close); frag.appendChild(title);
     if (management) frag.appendChild(sharedSection());
-    if (readError) {
+    if (readError && !management) {
       const retry = document.createElement('div');
       const note = document.createElement('p'); note.setAttribute('role', 'status');
       note.textContent = "Shared branding isn't available right now."; retry.appendChild(note);
       const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'hwx-branding-btn';
-      btn.textContent = 'Retry'; btn.disabled = busy; btn.addEventListener('click', readShared); retry.appendChild(btn);
+      btn.textContent = reading ? 'Refreshing…' : 'Retry'; btn.disabled = busy; btn.dataset.focusKey = 'shared-recovery';
+      btn.addEventListener('click', readShared); retry.appendChild(btn);
       frag.appendChild(retry);
     }
     if (sharedActive()) {
@@ -649,7 +676,15 @@
     const focused = picker.contains(active);
     const focusKey = (focused && active.dataset?.focusKey) || requestedFocusKey;
     const fallbackKey = (focused && active.dataset?.focusFallback) || requestedFocusFallback;
+    const saveStatus = getSaveStatusNode();
+    saveStatus.textContent = '';
+    if (saveStatus.parentNode) saveStatus.parentNode.removeChild(saveStatus);
     picker.textContent = ''; picker.appendChild(buildPickerBody());
+    const shared = picker.querySelector('.hwx-branding-save-status');
+    if (shared && shared !== saveStatus) shared.replaceWith(saveStatus);
+    window.requestAnimationFrame(() => {
+      if (saveStatus.isConnected) saveStatus.textContent = saveMessage;
+    });
     position(lastAnchor);
     requestedFocusKey = null;
     requestedFocusFallback = null;
@@ -727,10 +762,9 @@
     if (left + w > window.innerWidth - 8) left = window.innerWidth - w - 8;
     if (left < 8) left = 8;
     picker.style.left = left + 'px';
-    let top = r.bottom + 6;
     const h = picker.offsetHeight || 0;
-    if (top + h > window.innerHeight - 8) top = Math.max(8, r.top - h - 6);
-    picker.style.top = Math.min(top, Math.max(8, window.innerHeight - h - 8)) + 'px';
+    const top = Math.max(8, Math.min(r.bottom + 6, window.innerHeight - h - 8));
+    picker.style.top = top + 'px';
   }
 
   const wired = new WeakMap();

@@ -88,17 +88,54 @@ def save_contrast_samples(page):
 
     def measure(skin, mode, hovered):
         return button.evaluate("""(button, state) => {
-      const rgb = value => value.match(/[\\d.]+/g).slice(0, 3).map(Number);
+      const color = value => {
+        const parts = value.match(/[\\d.]+/g).map(Number);
+        return {rgb: parts.slice(0, 3), alpha: parts.length > 3 ? parts[3] : 1};
+      };
+      const composite = (front, back) => {
+        const alpha = front.alpha + back.alpha * (1 - front.alpha);
+        if (!alpha) return {rgb: [0, 0, 0], alpha: 0};
+        return {rgb: front.rgb.map((v, i) => (v * front.alpha + back.rgb[i] * back.alpha * (1 - front.alpha)) / alpha), alpha};
+      };
       const luminance = value => value.map(channel => {
         channel /= 255;
         return channel <= .04045 ? channel / 12.92 : ((channel + .055) / 1.055) ** 2.4;
       }).reduce((sum, channel, index) => sum + channel * [.2126, .7152, .0722][index], 0);
       const style = getComputedStyle(button);
-      const a = luminance(rgb(style.color)), b = luminance(rgb(style.backgroundColor));
+      let background = {rgb: [255, 255, 255], alpha: 1};
+      for (let node = button; node && node !== document; node = node.parentElement) {
+        background = composite(color(getComputedStyle(node).backgroundColor), background);
+      }
+      const foreground = composite(color(style.color), background);
+      const a = luminance(foreground.rgb), b = luminance(background.rgb);
       return {skin: state.skin, mode: state.mode, hovered: state.hovered,
-        text: style.color, background: style.backgroundColor,
+        text: style.color, background: background.rgb,
         ratio: (Math.max(a, b) + .05) / (Math.min(a, b) + .05)};
     }""", {"skin": skin, "mode": mode, "hovered": hovered})
+
+    def wait_for_button_transition():
+        page.evaluate("""() => {
+          const button = document.querySelector('.hwx-branding-btn--primary');
+          const style = getComputedStyle(button);
+          const values = text => text.split(',').map(part => {
+            const value = part.trim();
+            return value.endsWith('ms') ? parseFloat(value) : parseFloat(value) * 1000;
+          });
+          const durations = values(style.transitionDuration);
+          const delays = values(style.transitionDelay);
+          const transitionMs = Math.max(0, ...durations.map((duration, index) =>
+            duration + (delays[index % delays.length] || 0)));
+          window.__hwxContrastWait = {started: performance.now(), snapshot: null, stable: 0, transitionMs};
+        }""")
+        page.wait_for_function("""() => {
+          const state = window.__hwxContrastWait;
+          const button = document.querySelector('.hwx-branding-btn--primary');
+          const style = getComputedStyle(button);
+          const snapshot = style.color + '|' + style.backgroundColor;
+          if (snapshot === state.snapshot) state.stable += 1;
+          else { state.snapshot = snapshot; state.stable = 0; }
+          return performance.now() - state.started >= state.transitionMs + 40 && state.stable >= 2;
+        }""", timeout=1500, polling=50)
 
     samples = []
     try:
@@ -107,28 +144,10 @@ def save_contrast_samples(page):
                 set_theme(dark, None if skin == "default" else skin)
                 samples.append(measure(skin, mode, False))
                 button.hover()
-                page.wait_for_function("""() => {
-                  const state = window.__hwxContrastWait;
-                  const button = document.querySelector('.hwx-branding-btn--primary');
-                  if (!state || !button) return false;
-                  const style = getComputedStyle(button);
-                  const snapshot = style.color + '|' + style.backgroundColor;
-                  if (snapshot === state.snapshot) state.stable += 1;
-                  else { state.snapshot = snapshot; state.stable = 0; }
-                  return state.stable >= 2;
-                }""", timeout=1500, polling=50)
+                wait_for_button_transition()
                 samples.append(measure(skin, mode, True))
                 page.mouse.move(0, 0)
-                page.wait_for_function("""() => {
-                  const state = window.__hwxContrastWait;
-                  const button = document.querySelector('.hwx-branding-btn--primary');
-                  if (!state || !button) return false;
-                  const style = getComputedStyle(button);
-                  const snapshot = style.color + '|' + style.backgroundColor;
-                  if (snapshot === state.snapshot) state.stable += 1;
-                  else { state.snapshot = snapshot; state.stable = 0; }
-                  return state.stable >= 2;
-                }""", timeout=1500, polling=50)
+                wait_for_button_transition()
     finally:
         set_theme(original["dark"], original["skin"])
     if len(samples) != len(CORE_SKINS) * 4:
@@ -143,11 +162,11 @@ def focus_ring_pixel_samples(page, engine, evidence):
       dark: document.documentElement.classList.contains('dark'),
       skin: document.documentElement.getAttribute('data-skin')
     })""")
-    skins = ("default", "terracotta", "catppuccin") if engine == "chromium" else ("default",)
+    skins = ("default", "terracotta", "catppuccin", "geist-contrast", "graphite", "sienna")
     samples = []
 
     try:
-        for skin, dark in [(skin, False) for skin in skins] + [("default", True)]:
+        for skin, dark in [(skin, False) for skin in skins] + [("default", True), ("geist-contrast", True)]:
             page.evaluate("""({dark, skin}) => {
               const root = document.documentElement;
               root.classList.toggle('dark', dark);
@@ -161,6 +180,8 @@ def focus_ring_pixel_samples(page, engine, evidence):
             )
             bounds = button.bounding_box()
             assert bounds is not None
+            separator = page.locator(".hwx-branding-destructive").bounding_box()
+            assert separator is not None
             screenshot_path = evidence / f"{engine}-focus-{skin}-{'dark' if dark else 'light'}.png"
             screenshot = page.screenshot(path=str(screenshot_path), animations="disabled")
             pixels = Image.open(io.BytesIO(screenshot)).convert("RGB")
@@ -189,8 +210,13 @@ def focus_ring_pixel_samples(page, engine, evidence):
                 ratio = (max(a, b) + .05) / (min(a, b) + .05)
                 assert ratio >= 3, (engine, skin, dark, side, ring, backdrop, ratio)
                 edges[side] = {"ring_rgb": ring, "backdrop_rgb": backdrop, "pixel_contrast": ratio}
+            sep_x = round(separator["x"] + separator["width"] / 2)
+            sep_y = round(separator["y"])
+            separator_pixel = pixels.getpixel((sep_x, sep_y))
+            separator_backdrop = pixels.getpixel((sep_x, min(pixels.height - 1, sep_y + 3)))
             samples.append({"engine": engine, "skin": skin, "mode": "dark" if dark else "light",
-                            "edges": edges})
+                            "edges": edges, "separator_rgb": separator_pixel,
+                            "separator_backdrop_rgb": separator_backdrop})
             print("FOCUS RING PIXELS", json.dumps(samples[-1]), flush=True)
     finally:
         page.evaluate("""({dark, skin}) => {
@@ -441,6 +467,20 @@ extensions.install_extension('custom-branding','https://hermes-webui.github.io/h
                         page = c.new_page()
                         page.goto(url, wait_until="domcontentloaded")
                         configure(page)
+                        for width, height in ((1440, 900), (390, 664), (390, 480)):
+                            page.set_viewport_size({"width": width, "height": height})
+                            page.evaluate("new Promise(resolve=>requestAnimationFrame(resolve))")
+                            visible_bounds(page)
+                            geometry = page.evaluate("""() => {
+                              const trigger = document.querySelector('[data-extension-configure-id="custom-branding"]');
+                              const picker = document.querySelector('.hwx-branding-picker');
+                              const a = trigger.getBoundingClientRect(), p = picker.getBoundingClientRect();
+                              return {triggerBottom:a.bottom, top:p.top, height:p.height, viewport:innerHeight};
+                            }""")
+                            if geometry["triggerBottom"] + 6 + geometry["height"] <= height - 8:
+                                assert geometry["top"] >= geometry["triggerBottom"] + 5, geometry
+                        page.set_viewport_size({"width": 1440, "height": 900})
+                        page.evaluate("new Promise(resolve=>requestAnimationFrame(resolve))")
                         contrasts = save_contrast_samples(page)
                         results["save_contrast"].extend(contrasts)
                         print("SAVE CONTRAST", json.dumps(contrasts), flush=True)

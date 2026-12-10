@@ -246,6 +246,12 @@ test('save timeout aborts a pending fetch, invalidates the ETag and retains the 
   assert.match(w.document.querySelector('.hwx-branding-save-status').textContent,/Save could not be confirmed/);
   assert.equal(nameInput(w).value,'Timed draft');
   assert.ok(button(w,'Refresh shared settings'));
+  const status=w.document.querySelector('.hwx-branding-save-status');
+  assert.equal(status.getAttribute('role'),'status');assert.equal(status.getAttribute('aria-live'),'polite');
+  assert.equal(w.document.querySelectorAll('.hwx-branding-save-status').length,1);
+  button(w,'Refresh shared settings').click();await tick();
+  assert.match(status.textContent,/earlier change may already be live/);
+  assert.equal(w.document.querySelector('.hwx-branding-save-status'),status,'the live region node must persist across picker rebuilds');
 }));
 test('save timeout also covers a response body that never finishes',()=>use({shortTimeouts:true},async({w,open,setReply})=>{
   await open();nameInput(w).value='Body draft';nameInput(w).dispatchEvent(new w.Event('input'));
@@ -333,6 +339,53 @@ test('cancel outcome remains visible when refresh fails, then updates on Retry',
   button(w,'Retry').click();await tick();
   assert.equal(w.document.querySelector('.hwx-branding-save-status').textContent,'Settings refreshed. Your earlier change may already be live. Your draft is kept; review it before saving.');
   finish({status:200,value:state,etag:'"late-etag"'});await tick();
+}));
+test('one recovery action stays by the status and announces its loading state',()=>use({},async({w,open,setReply})=>{
+  await open();let finish;
+  setReply((url,options)=>options.method==='POST'?({status:412,value:state}):new Promise(resolve=>{finish=resolve;}));
+  button(w,'Save').click();await tick();
+  const status=w.document.querySelector('.hwx-branding-save-status');
+  const recovery=button(w,'Refresh shared settings');
+  assert.ok(status.compareDocumentPosition(recovery)&w.Node.DOCUMENT_POSITION_FOLLOWING);
+  recovery.focus();recovery.click();await tick();
+  assert.equal(button(w,'Refreshing…').disabled,false);
+  finish({status:200,value:state,etag:'"recovered"'});await tick();
+  assert.equal(button(w,'Save').disabled,false);
+}));
+test('outside click during a pending mutation keeps the picker and its operation active',()=>use({},async({w,open,requests,setReply})=>{
+  await open();let finish;
+  setReply((url,options)=>options.method==='POST'?new Promise(resolve=>{finish=resolve;}):({status:200,value:state,etag:'"fresh"'}));
+  button(w,'Save').click();await tick();
+  const picker=w.document.querySelector('.hwx-branding-picker');
+  w.document.body.dispatchEvent(new w.Event('pointerdown',{bubbles:true}));
+  assert.equal(w.document.querySelector('.hwx-branding-picker'),picker);
+  assert.equal(requests.filter(r=>r.options.method==='POST').length,1);
+  finish({status:412,value:state});await tick();
+  assert.equal(w.document.querySelector('.hwx-branding-picker'),picker);
+}));
+test('closing invalidates a pending shared read and the next open obtains a fresh ETag',()=>use({},async({w,open,requests,setReply})=>{
+  let finish, reads=0;
+  setReply((url,options)=>{
+    if(options.method==='POST')return {status:200,value:state,etag:'"write"'};
+    reads++;
+    return reads===1?new Promise(resolve=>{finish=resolve;}):({status:200,value:state,etag:'"fresh-after-close"'});
+  });
+  await open();assert.equal(reads,1);
+  button(w,'Close').click();
+  finish({status:200,value:state,etag:'"stale-after-close"'});await tick();
+  await open();assert.equal(reads,2);
+  button(w,'Save').click();await tick();
+  const post=requests.find(r=>r.options.method==='POST');
+  assert.equal(post.options.headers['If-Match'],'"fresh-after-close"');
+}));
+test('missing ETag blocks Save, Disable and Reset mutations',()=>use({value:{...state,provider_available:false,can_upload:false}},async({w,open,requests,setReply})=>{
+  await open();setReply(async()=>{throw new Error('offline');});
+  button(w,'Close').click();await open();assert.ok(button(w,'Retry'));
+  button(w,'Retry').click();await tick();
+  assert.equal(button(w,'Save').disabled,true);
+  assert.equal(button(w,'Disable sharing').disabled,true);
+  assert.equal(button(w,'Reset shared branding…').disabled,true);
+  const writes=requests.filter(r=>r.options.method==='POST');assert.equal(writes.length,0);
 }));
 test('closing after image confirmation explains the partial unknown outcome',()=>use({},async({w,open,requests,setReply})=>{
   await open();
