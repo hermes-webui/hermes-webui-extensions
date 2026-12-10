@@ -1,0 +1,15 @@
+{
+  "extensions": [
+    {
+      "id": "message-feedback",
+      "name": "Message Feedback",
+      "description": "Adds inline emoji reaction buttons (👍 👎 ❤️ 😕 🤨) to assistant messages with per-session local browser persistence.",
+      "scripts": [
+        "assets/message-feedback.js"
+      ],
+      "stylesheets": [
+        "assets/message-feedback.css"
+      ]
+    }
+  ]
+}
