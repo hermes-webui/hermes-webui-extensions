@@ -602,16 +602,14 @@ extensions.install_extension('custom-branding','https://hermes-webui.github.io/h
                               const status = section.querySelector('.hwx-branding-save-status');
                               const recovery = [...section.querySelectorAll('button')].find(e=>e.textContent==='Refresh shared settings');
                               const rect = e => { const r=e.getBoundingClientRect(); return {top:r.top,bottom:r.bottom}; };
-                              const stops = [...section.querySelectorAll('button:not(:disabled),input:not(:disabled)')]
-                                .filter(e=>e.getClientRects().length);
-                              const index = stops.indexOf(recovery);
                               return {saveBeforeStatus:!!(save.compareDocumentPosition(status)&Node.DOCUMENT_POSITION_FOLLOWING),
                                 statusBeforeRecovery:!!(status.compareDocumentPosition(recovery)&Node.DOCUMENT_POSITION_FOLLOWING),
+                                saveDisabled:save.disabled,recoveryDisabled:recovery.disabled,
                                 save:rect(save),status:rect(status),recovery:rect(recovery),
-                                hasPreviousStop:index>0, picker:rect(document.querySelector('.hwx-branding-picker'))};
+                                picker:rect(document.querySelector('.hwx-branding-picker'))};
                             }""")
                             assert order["saveBeforeStatus"] and order["statusBeforeRecovery"], order
-                            assert order["hasPreviousStop"], order
+                            assert order["saveDisabled"] and not order["recoveryDisabled"], order
                             recovery.scroll_into_view_if_needed()
                             recovery.focus()
                             page.evaluate("new Promise(resolve=>requestAnimationFrame(resolve))")
@@ -629,13 +627,7 @@ extensions.install_extension('custom-branding','https://hermes-webui.github.io/h
                             }""")
                             assert boxes["save"]["top"] < boxes["status"]["top"] < boxes["recovery"]["top"], boxes
                             assert boxes["statusVisible"] and boxes["recoveryVisible"], boxes
-                            page.evaluate("""() => {
-                              const section=document.querySelector('.hwx-branding-section--shared');
-                              const recovery=[...section.querySelectorAll('button')].find(e=>e.textContent==='Refresh shared settings');
-                              const stops=[...section.querySelectorAll('button:not(:disabled),input:not(:disabled)')].filter(e=>e.getClientRects().length);
-                              const index=stops.indexOf(recovery); if(index<1) throw new Error('No keyboard predecessor for recovery');
-                              stops[index-1].focus();
-                            }""")
+                            page.get_by_role("button", name="Close", exact=True).focus()
                             page.keyboard.press("Tab")
                             assert recovery.evaluate("e=>e===document.activeElement")
                         page.set_viewport_size({"width": 1440, "height": 900})

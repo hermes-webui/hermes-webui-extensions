@@ -349,7 +349,7 @@ test('cancel outcome remains visible when refresh fails, then updates on Retry',
   assert.equal(w.document.querySelector('.hwx-branding-save-status').textContent,'Settings refreshed. Your earlier change may already be live. Your draft is kept; review it before saving.');
   finish({status:200,value:state,etag:'"late-etag"'});await tick();
 }));
-test('one recovery action stays by the status and announces its loading state',()=>use({},async({w,open,setReply})=>{
+test('recovery follows status; disabled Save is excluded from active tab stops after 412',()=>use({},async({w,open,setReply})=>{
   await open();let finish;
   setReply((url,options)=>options.method==='POST'?({status:412,value:state}):new Promise(resolve=>{finish=resolve;}));
   button(w,'Save').click();await tick();
@@ -361,8 +361,11 @@ test('one recovery action stays by the status and announces its loading state',(
   assert.equal(status.parentElement,section);
   assert.ok(save.compareDocumentPosition(status)&w.Node.DOCUMENT_POSITION_FOLLOWING);
   assert.ok(status.compareDocumentPosition(recovery)&w.Node.DOCUMENT_POSITION_FOLLOWING);
-  const tabStops=[...section.querySelectorAll('button:not(:disabled), input:not(:disabled)')];
-  assert.ok(tabStops.indexOf(save)<tabStops.indexOf(recovery));
+  const close=button(w,'Close');
+  assert.equal(save.disabled,true);
+  assert.equal(recovery.disabled,false);
+  const tabStops=[...w.document.querySelectorAll('.hwx-branding-picker button:not(:disabled), .hwx-branding-picker input:not(:disabled)')];
+  assert.deepEqual(tabStops,[close,recovery],'only Close precedes recovery in the active tab order after 412');
   recovery.focus();recovery.click();await tick();
   assert.equal(button(w,'Refreshing…').disabled,false);
   finish({status:200,value:state,etag:'"recovered"'});await tick();
