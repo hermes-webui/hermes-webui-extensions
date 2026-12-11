@@ -64,7 +64,7 @@ test('public bootstrap, shared priority, app prefix and Configure lifecycle',()=
 }));
 test('shipped core: no initial probe, direct personal controls, no dead shared section',()=>use({bootstrap:null,value:null,status:404},async({w,requests,open})=>{
   assert.equal(requests.length,0); await open();
-  assert.equal(requests.length,1); assert.equal(w.document.querySelectorAll('.hwx-branding-section').length,2);
+  assert.equal(requests.length,1); assert.equal(w.document.querySelectorAll('.hwx-branding-section:not([hidden])').length,2);
   assert.equal(w.document.querySelector('details'),null);
   assert.doesNotMatch(w.document.querySelector('.hwx-branding-picker').textContent,/Shared|404|Failed to fetch|public/);
   button(w,'Remove').click(); assert.equal(w.document.querySelector('details'),null);
@@ -256,6 +256,10 @@ test('save timeout aborts a pending fetch, invalidates the ETag and retains the 
     if([...record.removedNodes].some(node=>node===status||node.contains?.(status)))removedStatus.push(true);
   }));
   observer.observe(w.document.querySelector('.hwx-branding-picker'),{childList:true,subtree:true,characterData:true});
+  setReply(async(_url,options)=>{
+    assert.equal(options.method,undefined,'recovery must perform a read, not replay the timed-out mutation');
+    return {status:200,value:state,etag:'"after-timeout"'};
+  });
   button(w,'Refresh shared settings').click();await tick();
   assert.match(status.textContent,/earlier change may already be live/);
   assert.equal(w.document.querySelector('.hwx-branding-save-status'),status,'the live region node must persist across picker rebuilds');

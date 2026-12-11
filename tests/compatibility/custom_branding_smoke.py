@@ -627,7 +627,9 @@ extensions.install_extension('custom-branding','https://hermes-webui.github.io/h
                             }""")
                             assert boxes["save"]["top"] < boxes["status"]["top"] < boxes["recovery"]["top"], boxes
                             assert boxes["statusVisible"] and boxes["recoveryVisible"], boxes
-                            page.get_by_role("button", name="Close", exact=True).focus()
+                            page.get_by_role("dialog", name="Custom Branding").get_by_role(
+                                "button", name="Close", exact=True
+                            ).focus()
                             page.keyboard.press("Tab")
                             assert recovery.evaluate("e=>e===document.activeElement")
                         page.set_viewport_size({"width": 1440, "height": 900})
