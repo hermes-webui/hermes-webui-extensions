@@ -34,6 +34,8 @@ CORE_SKINS = (
 
 def configure(page):
     page.wait_for_function("()=>!!window.HermesCustomBrandingExtension")
+    page.wait_for_function("""() => typeof window.HermesExtensionSettings?._configureStateForExtension === 'function'
+      && window.HermesExtensionSettings._configureStateForExtension('custom-branding').available""")
     page.locator('button[data-panel="settings"]').first.click()
     page.locator('#settingsMenu button[data-settings-section="extensions"]').click()
     page.locator('button[data-extensions-tab="installed"]').click()
