@@ -669,7 +669,7 @@
   }
   function buildPickerBody() {
     const frag = document.createDocumentFragment();
-    if (readError && !management) {
+    if (readError && (!management || !management.can_manage)) {
       const retry = document.createElement('div');
       const note = document.createElement('p'); note.setAttribute('role', 'status');
       note.textContent = "Shared branding isn't available right now."; retry.appendChild(note);

@@ -91,6 +91,14 @@ test('temporary error has safe Retry and retains personal controls',()=>use({boo
   await open();assert.match(w.document.body.textContent,/Shared branding isn't available right now/);
   assert.ok(button(w,'Remove'));setReply(async()=>({status:200,value:state}));button(w,'Retry').click();await tick();assert.ok(nameInput(w));
 }));
+test('non-manager cache keeps unavailable warning and Retry after a failed reopen read',()=>use({},async({w,open,setReply})=>{
+  let reads=0;
+  setReply(async()=>++reads===1?({status:200,value:{...state,can_manage:false,can_upload:false}}):({status:503,value:null}));
+  await open();assert.equal(nameInput(w),null);button(w,'Close').click();
+  await open();
+  assert.match(w.document.body.textContent,/Shared branding isn't available right now/);
+  assert.ok(button(w,'Retry'));assert.equal(nameInput(w),null);
+}));
 test('non-manager sees a sentence without a disabled form or clickable brand',()=>use({value:{...state,can_manage:false,can_upload:false}},async({w,open})=>{
   await open();assert.equal(nameInput(w),null);assert.match(w.document.body.textContent,/sign in as owner/);
   assert.equal(w.document.querySelector('.app-titlebar-icon').getAttribute('role'),null);

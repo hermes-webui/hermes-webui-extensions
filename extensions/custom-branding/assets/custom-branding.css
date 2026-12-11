@@ -179,7 +179,7 @@
   border: 1px solid var(--border, #666); border-radius: 6px;
 }
 .hwx-branding-picker input[type=file] { max-width: 100%; }
-.hwx-branding-btn:disabled { opacity: .55; cursor: default; }
+.hwx-branding-btn:disabled:not(.hwx-branding-btn--primary) { opacity: .55; cursor: default; }
 
 .hwx-branding-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .hwx-branding-close { text-align: center; font-size: 18px; min-width: 36px; }

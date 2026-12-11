@@ -612,6 +612,14 @@ extensions.install_extension('custom-branding','https://hermes-webui.github.io/h
                             }""")
                             assert order["saveBeforeStatus"] and order["statusBeforeRecovery"], order
                             assert order["saveDisabled"] and not order["recoveryDisabled"], order
+                            save = page.locator('.hwx-branding-btn--primary')
+                            for state_name in ("rest", "hover"):
+                                if state_name == "hover":
+                                    save.hover()
+                                else:
+                                    page.mouse.move(0, 0)
+                                opacity = save.evaluate("e=>getComputedStyle(e).opacity")
+                                assert opacity == "1", (engine, state_name, opacity)
                             recovery.scroll_into_view_if_needed()
                             recovery.focus()
                             page.evaluate("new Promise(resolve=>requestAnimationFrame(resolve))")
