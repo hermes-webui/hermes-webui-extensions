@@ -1,0 +1,3 @@
+# Credits and provenance
+
+Control Tower integrates directly with the Hermes WebUI extension API. It includes no copied Core snippets, external runtime scripts or bundled fonts. Flightdeck is credited for inspiration only, not code or artwork; see the README for project links. The package uses inline SVG paths and hand-shaped CSS indicators; inspection found no attribution to an external icon set, and did not establish a separately documented origin for every path. Sentence scoring and word lists ship as Control Tower source, with no imported dictionary or third-party text corpus. No orb renderer or orb artwork is included.
