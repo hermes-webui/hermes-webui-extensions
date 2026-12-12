@@ -36,6 +36,10 @@ https://github.com/mortezabahmani/hermes-webui-persian-rtl
 
 - **Disable:** toggle the extension off under Settings → Extensions, or
   turn off the built-in RTL chat toggle. Either stops the RTL styling.
+  The extension follows the toggle: every CSS rule is scoped under it, and
+  the script watches the toggle class — turning it off removes the `dir`
+  attributes this extension set on chat blocks and the composer, and
+  turning it back on classifies them again. No reload needed either way.
 - **Uninstall:** use the extension's Uninstall action under
   Settings → Extensions. That removes the installed files and the
   registration; hard-reload once afterwards.
@@ -50,9 +54,15 @@ standalone installer can point an instance at a locally licensed font.
 ## APIs and DOM surfaces used
 
 - Reads text content of `.msg-body` blocks and sets `dir` attributes on
-  chat blocks and the composer (`dir="auto"`).
-- One debounced `MutationObserver` scoped to the chat root, so streaming
-  replies are classified as they arrive. No observers are attached to
+  chat blocks inside a `.msg-body` (never elsewhere in the shell) and on
+  the composer, where `dir` follows the draft's first strong character.
+  Only `dir` attributes written by this extension itself are ever removed
+  again (see Disable above).
+- One debounced `MutationObserver` scoped to the chat root — childList
+  (including text-node additions/removals) and characterData — so
+  streaming replies are classified as they arrive, plus a class observer
+  on `<html>`/`<body>` for the built-in RTL toggle and `input`/`focusin`
+  listeners for the composer draft. No observers are attached to
   application state, and DOM writes do not re-trigger classification
   loops (direction is only written when it changes).
 - CSS variables: reads/writes `--font-conversation` and its own
@@ -90,6 +100,14 @@ No WebUI API reads or writes, no navigation hooks, no storage keys.
   right blockquote rules, LTR table column order, and the bundled
   Vazirmatn font loading from the WebUI origin.
 - Covered by `scripts/test-persian-rtl.mjs` (jsdom) in this repository.
+  The fixture loads the Core `.chat-content-rtl` rules ahead of this
+  extension's stylesheet and asserts computed `direction`/`text-align`
+  for both mixed-language polarities (English block in an RTL body and
+  Persian block in an LTR body), composer first-strong direction in both
+  directions, text-node streaming updates, the toggle-off cleanup and
+  re-enable path, and negative cases outside `.msg-body`. List and
+  blockquote geometry uses logical properties; jsdom has no layout
+  engine for those, so they are asserted as stylesheet contract there.
 
 ## License
 

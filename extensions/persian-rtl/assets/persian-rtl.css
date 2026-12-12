@@ -3,6 +3,11 @@
    Loaded as a WebUI extension. Scope: .msg-body and the composer.
    Direction is decided per block by persian-rtl.js; this file only styles it.
    Font: Vazirmatn (SIL OFL 1.1, see assets/fonts/OFL.txt), self-hosted.
+
+   Activation contract: every rule is scoped under .chat-content-rtl (the
+   built-in "Right-to-left chat layout" toggle on <html>). Turning that
+   toggle off therefore removes all of this styling at once, and the script
+   removes the dir attributes it set. The extension adds no switch of its own.
    ========================================================================== */
 
 @font-face {
@@ -18,141 +23,154 @@
    The app reads --font-conversation for .msg-body, and skins style .msg-body
    with higher-specificity --font-conversation rules, so set both the variable
    and a scoped !important rule. --persian-rtl-font is the single knob the
-   installer overrides when a locally licensed font is supplied. */
+   installer overrides when a locally licensed font is supplied. Both
+   declarations stay under .chat-content-rtl so disabling the toggle also
+   restores the previous font stack. */
 :root {
   --persian-rtl-font: 'Vazirmatn', -apple-system, BlinkMacSystemFont, 'Segoe UI',
     Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+.chat-content-rtl {
   --font-conversation: var(--persian-rtl-font);
 }
-.msg-body,
-.composer-box,
-.composer-box textarea,
-textarea#msg {
+.chat-content-rtl .msg-body,
+.chat-content-rtl .composer-box,
+.chat-content-rtl .composer-box textarea,
+.chat-content-rtl textarea#msg {
   font-family: var(--persian-rtl-font) !important;
 }
 
 /* ---- Prose blocks -------------------------------------------------------
-   The JS puts dir="rtl" / dir="ltr" on each block. Using the dir attribute
-   (instead of unicode-bidi:plaintext on every paragraph) keeps a Persian
-   sentence RTL even when it starts with a Latin term such as "MD" or "TVD".
+   The JS puts dir="rtl" / dir="ltr" on each block itself. Style follows the
+   block's own attribute, never the aggregate .msg-body direction, so an
+   English paragraph inside a Persian message (and the reverse) keeps its
+   own direction and alignment. Using the dir attribute (instead of
+   unicode-bidi:plaintext on every paragraph) keeps a Persian sentence RTL
+   even when it starts with a Latin term such as "MD" or "TVD".
    ------------------------------------------------------------------------ */
-.msg-body p,
-.msg-body li,
-.msg-body h1,
-.msg-body h2,
-.msg-body h3,
-.msg-body h4,
-.msg-body h5,
-.msg-body h6,
-.msg-body blockquote,
-.msg-body dt,
-.msg-body dd,
-.msg-body summary {
-  text-align: start;
-  unicode-bidi: normal;
+.chat-content-rtl .msg-body[dir='rtl'] {
+  direction: rtl;
+}
+.chat-content-rtl .msg-body[dir='ltr'] {
+  direction: ltr;
 }
 
-.msg-body[dir='rtl'] p,
-.msg-body[dir='rtl'] li,
-.msg-body[dir='rtl'] h1,
-.msg-body[dir='rtl'] h2,
-.msg-body[dir='rtl'] h3,
-.msg-body[dir='rtl'] h4,
-.msg-body[dir='rtl'] h5,
-.msg-body[dir='rtl'] h6,
-.msg-body[dir='rtl'] blockquote,
-.msg-body[dir='rtl'] dt,
-.msg-body[dir='rtl'] dd,
-.msg-body[dir='rtl'] summary {
+.chat-content-rtl .msg-body p[dir='rtl'],
+.chat-content-rtl .msg-body li[dir='rtl'],
+.chat-content-rtl .msg-body h1[dir='rtl'],
+.chat-content-rtl .msg-body h2[dir='rtl'],
+.chat-content-rtl .msg-body h3[dir='rtl'],
+.chat-content-rtl .msg-body h4[dir='rtl'],
+.chat-content-rtl .msg-body h5[dir='rtl'],
+.chat-content-rtl .msg-body h6[dir='rtl'],
+.chat-content-rtl .msg-body blockquote[dir='rtl'],
+.chat-content-rtl .msg-body dt[dir='rtl'],
+.chat-content-rtl .msg-body dd[dir='rtl'],
+.chat-content-rtl .msg-body summary[dir='rtl'] {
   direction: rtl;
   text-align: right;
 }
 
-.msg-body[dir='ltr'] p,
-.msg-body[dir='ltr'] li,
-.msg-body[dir='ltr'] h1,
-.msg-body[dir='ltr'] h2,
-.msg-body[dir='ltr'] h3,
-.msg-body[dir='ltr'] h4,
-.msg-body[dir='ltr'] h5,
-.msg-body[dir='ltr'] h6,
-.msg-body[dir='ltr'] blockquote,
-.msg-body[dir='ltr'] dt,
-.msg-body[dir='ltr'] dd,
-.msg-body[dir='ltr'] summary {
+.chat-content-rtl .msg-body p[dir='ltr'],
+.chat-content-rtl .msg-body li[dir='ltr'],
+.chat-content-rtl .msg-body h1[dir='ltr'],
+.chat-content-rtl .msg-body h2[dir='ltr'],
+.chat-content-rtl .msg-body h3[dir='ltr'],
+.chat-content-rtl .msg-body h4[dir='ltr'],
+.chat-content-rtl .msg-body h5[dir='ltr'],
+.chat-content-rtl .msg-body h6[dir='ltr'],
+.chat-content-rtl .msg-body blockquote[dir='ltr'],
+.chat-content-rtl .msg-body dt[dir='ltr'],
+.chat-content-rtl .msg-body dd[dir='ltr'],
+.chat-content-rtl .msg-body summary[dir='ltr'] {
   direction: ltr;
   text-align: left;
 }
 
 /* ---- Lists --------------------------------------------------------------
-   Base style.css uses physical margin-left:20px, which leaves bullets on the
-   left in RTL. Reset the physical values and use logical ones.
+   The JS also sets dir on ul/ol, from the list's own text. Spacing uses
+   logical properties, so the start side follows the list's direction:
+   margin/padding-inline-start is the right side in RTL and the left side
+   in LTR. The inline-end reset clears the physical margin-left that the
+   base stylesheet leaves on every list.
    ------------------------------------------------------------------------ */
-.chat-content-rtl .msg-body[dir='rtl'] ul,
-.chat-content-rtl .msg-body[dir='rtl'] ol,
-.msg-body[dir='rtl'] ul,
-.msg-body[dir='rtl'] ol {
+.chat-content-rtl .msg-body ul[dir='rtl'],
+.chat-content-rtl .msg-body ol[dir='rtl'] {
   direction: rtl;
-  margin: 6px 1.5em 10px 0;
-  padding: 0 1.5em 0 0;
+  margin-top: 6px;
+  margin-bottom: 10px;
+  margin-inline-start: 1.5em;
+  margin-inline-end: 0;
+  padding-inline-start: 1.5em;
+  padding-inline-end: 0;
   list-style-position: outside;
 }
 
-.msg-body[dir='rtl'] li {
-  direction: rtl;
-  text-align: right;
+.chat-content-rtl .msg-body ul[dir='ltr'],
+.chat-content-rtl .msg-body ol[dir='ltr'] {
+  direction: ltr;
+  margin-top: 6px;
+  margin-bottom: 10px;
+  margin-inline-start: 1.5em;
+  margin-inline-end: 0;
+  padding-inline-start: 1.5em;
+  padding-inline-end: 0;
+  list-style-position: outside;
 }
 
-.msg-body[dir='rtl'] ul ul,
-.msg-body[dir='rtl'] ul ol,
-.msg-body[dir='rtl'] ol ul,
-.msg-body[dir='rtl'] ol ol {
-  margin-right: 1.2em;
-  margin-left: 0;
+/* Nested lists step in by the same logical start side as their parent. */
+.chat-content-rtl .msg-body li > ul[dir='rtl'],
+.chat-content-rtl .msg-body li > ul[dir='ltr'],
+.chat-content-rtl .msg-body li > ol[dir='rtl'],
+.chat-content-rtl .msg-body li > ol[dir='ltr'] {
+  margin-inline-start: 1.2em;
 }
 
-/* ---- Blockquotes -------------------------------------------------------- */
-.chat-content-rtl .msg-body[dir='rtl'] blockquote,
-.msg-body[dir='rtl'] blockquote {
-  border-left: 0;
-  border-right: 3px solid var(--accent, #b8860b);
-  padding-left: 0;
-  padding-right: 0.85em;
-  direction: rtl;
-  text-align: right;
+/* ---- Blockquotes --------------------------------------------------------
+   Logical border/padding follow the blockquote's own dir: inline-start is
+   the right edge in RTL and the left edge in LTR. The inline-end reset
+   clears the physical border-left/padding-left from the base stylesheet.
+   ------------------------------------------------------------------------ */
+.chat-content-rtl .msg-body blockquote[dir='rtl'],
+.chat-content-rtl .msg-body blockquote[dir='ltr'] {
+  border-inline-start: 3px solid var(--accent, #b8860b);
+  border-inline-end: 0;
+  padding-inline-start: 0.85em;
+  padding-inline-end: 0;
 }
 
 /* ---- Tables -------------------------------------------------------------
-   Technical tables keep LTR column order (Depth, TVD, Bit Depth...). Only the
-   text inside each cell follows its own dir attribute.
+   Technical tables keep LTR column order (Depth, TVD, Bit Depth...). Only
+   the text inside each cell follows that cell's own dir attribute.
    ------------------------------------------------------------------------ */
-.chat-content-rtl .msg-body[dir='rtl'] table,
-.msg-body[dir='rtl'] table {
+.chat-content-rtl .msg-body table {
   direction: ltr;
   text-align: left;
 }
 
-.chat-content-rtl .msg-body[dir='rtl'] table th,
-.chat-content-rtl .msg-body[dir='rtl'] table td,
-.msg-body[dir='rtl'] table th,
-.msg-body[dir='rtl'] table td {
-  text-align: start;
+.chat-content-rtl .msg-body table th[dir='rtl'],
+.chat-content-rtl .msg-body table td[dir='rtl'] {
+  direction: rtl;
+  text-align: right;
+}
+
+.chat-content-rtl .msg-body table th[dir='ltr'],
+.chat-content-rtl .msg-body table td[dir='ltr'] {
+  direction: ltr;
+  text-align: left;
 }
 
 /* ---- Inline technical tokens ------------------------------------------- */
-.msg-body[dir='rtl'] code,
-.msg-body[dir='rtl'] kbd,
-.msg-body[dir='rtl'] samp,
-.msg-body[dir='rtl'] tt,
-.msg-body[dir='rtl'] a {
+.chat-content-rtl .msg-body code,
+.chat-content-rtl .msg-body kbd,
+.chat-content-rtl .msg-body samp,
+.chat-content-rtl .msg-body tt {
+  direction: ltr;
   unicode-bidi: isolate;
 }
 
-.msg-body[dir='rtl'] code,
-.msg-body[dir='rtl'] kbd,
-.msg-body[dir='rtl'] samp,
-.msg-body[dir='rtl'] tt {
-  direction: ltr;
+.chat-content-rtl .msg-body a {
+  unicode-bidi: isolate;
 }
 
 /* Code blocks, terminal output, diffs and math stay LTR even inside RTL text. */
@@ -173,9 +191,27 @@ textarea#msg {
   unicode-bidi: isolate;
 }
 
-/* Composer: let the browser pick direction from the first strong character. */
-.composer-box textarea,
-textarea#msg {
+/* ---- Composer -------------------------------------------------------------
+   Core's `.chat-content-rtl textarea#msg { direction: rtl }` rule is more
+   specific than a plain textarea rule, so the [dir] rules below carry the
+   extra attribute selector to win over it. The script sets dir="ltr" or
+   dir="rtl" from the draft's first strong character (empty draft keeps the
+   RTL default while the toggle is on); unicode-bidi:plaintext stays as the
+   fallback for any textarea the script has not classified yet.
+   ------------------------------------------------------------------------ */
+.chat-content-rtl .composer-box textarea,
+.chat-content-rtl textarea#msg {
   unicode-bidi: plaintext;
-  text-align: start;
+}
+
+.chat-content-rtl .composer-box textarea[dir='rtl'],
+.chat-content-rtl textarea#msg[dir='rtl'] {
+  direction: rtl;
+  text-align: right;
+}
+
+.chat-content-rtl .composer-box textarea[dir='ltr'],
+.chat-content-rtl textarea#msg[dir='ltr'] {
+  direction: ltr;
+  text-align: left;
 }
