@@ -1,0 +1,181 @@
+/* ==========================================================================
+   Hermes WebUI — Persian RTL (chat-only)
+   Loaded as a WebUI extension. Scope: .msg-body and the composer.
+   Direction is decided per block by persian-rtl.js; this file only styles it.
+   Font: Vazirmatn (SIL OFL 1.1, see assets/fonts/OFL.txt), self-hosted.
+   ========================================================================== */
+
+@font-face {
+  font-family: 'Vazirmatn';
+  src: url('/extensions/persian-rtl/assets/fonts/Vazirmatn-Variable.ttf')
+    format('truetype-variations');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+/* Chat typography only. Do not touch sidebar, settings, or the rest of the UI.
+   The app reads --font-conversation for .msg-body, and skins style .msg-body
+   with higher-specificity --font-conversation rules, so set both the variable
+   and a scoped !important rule. --persian-rtl-font is the single knob the
+   installer overrides when a locally licensed font is supplied. */
+:root {
+  --persian-rtl-font: 'Vazirmatn', -apple-system, BlinkMacSystemFont, 'Segoe UI',
+    Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-conversation: var(--persian-rtl-font);
+}
+.msg-body,
+.composer-box,
+.composer-box textarea,
+textarea#msg {
+  font-family: var(--persian-rtl-font) !important;
+}
+
+/* ---- Prose blocks -------------------------------------------------------
+   The JS puts dir="rtl" / dir="ltr" on each block. Using the dir attribute
+   (instead of unicode-bidi:plaintext on every paragraph) keeps a Persian
+   sentence RTL even when it starts with a Latin term such as "MD" or "TVD".
+   ------------------------------------------------------------------------ */
+.msg-body p,
+.msg-body li,
+.msg-body h1,
+.msg-body h2,
+.msg-body h3,
+.msg-body h4,
+.msg-body h5,
+.msg-body h6,
+.msg-body blockquote,
+.msg-body dt,
+.msg-body dd,
+.msg-body summary {
+  text-align: start;
+  unicode-bidi: normal;
+}
+
+.msg-body[dir='rtl'] p,
+.msg-body[dir='rtl'] li,
+.msg-body[dir='rtl'] h1,
+.msg-body[dir='rtl'] h2,
+.msg-body[dir='rtl'] h3,
+.msg-body[dir='rtl'] h4,
+.msg-body[dir='rtl'] h5,
+.msg-body[dir='rtl'] h6,
+.msg-body[dir='rtl'] blockquote,
+.msg-body[dir='rtl'] dt,
+.msg-body[dir='rtl'] dd,
+.msg-body[dir='rtl'] summary {
+  direction: rtl;
+  text-align: right;
+}
+
+.msg-body[dir='ltr'] p,
+.msg-body[dir='ltr'] li,
+.msg-body[dir='ltr'] h1,
+.msg-body[dir='ltr'] h2,
+.msg-body[dir='ltr'] h3,
+.msg-body[dir='ltr'] h4,
+.msg-body[dir='ltr'] h5,
+.msg-body[dir='ltr'] h6,
+.msg-body[dir='ltr'] blockquote,
+.msg-body[dir='ltr'] dt,
+.msg-body[dir='ltr'] dd,
+.msg-body[dir='ltr'] summary {
+  direction: ltr;
+  text-align: left;
+}
+
+/* ---- Lists --------------------------------------------------------------
+   Base style.css uses physical margin-left:20px, which leaves bullets on the
+   left in RTL. Reset the physical values and use logical ones.
+   ------------------------------------------------------------------------ */
+.chat-content-rtl .msg-body[dir='rtl'] ul,
+.chat-content-rtl .msg-body[dir='rtl'] ol,
+.msg-body[dir='rtl'] ul,
+.msg-body[dir='rtl'] ol {
+  direction: rtl;
+  margin: 6px 1.5em 10px 0;
+  padding: 0 1.5em 0 0;
+  list-style-position: outside;
+}
+
+.msg-body[dir='rtl'] li {
+  direction: rtl;
+  text-align: right;
+}
+
+.msg-body[dir='rtl'] ul ul,
+.msg-body[dir='rtl'] ul ol,
+.msg-body[dir='rtl'] ol ul,
+.msg-body[dir='rtl'] ol ol {
+  margin-right: 1.2em;
+  margin-left: 0;
+}
+
+/* ---- Blockquotes -------------------------------------------------------- */
+.chat-content-rtl .msg-body[dir='rtl'] blockquote,
+.msg-body[dir='rtl'] blockquote {
+  border-left: 0;
+  border-right: 3px solid var(--accent, #b8860b);
+  padding-left: 0;
+  padding-right: 0.85em;
+  direction: rtl;
+  text-align: right;
+}
+
+/* ---- Tables -------------------------------------------------------------
+   Technical tables keep LTR column order (Depth, TVD, Bit Depth...). Only the
+   text inside each cell follows its own dir attribute.
+   ------------------------------------------------------------------------ */
+.chat-content-rtl .msg-body[dir='rtl'] table,
+.msg-body[dir='rtl'] table {
+  direction: ltr;
+  text-align: left;
+}
+
+.chat-content-rtl .msg-body[dir='rtl'] table th,
+.chat-content-rtl .msg-body[dir='rtl'] table td,
+.msg-body[dir='rtl'] table th,
+.msg-body[dir='rtl'] table td {
+  text-align: start;
+}
+
+/* ---- Inline technical tokens ------------------------------------------- */
+.msg-body[dir='rtl'] code,
+.msg-body[dir='rtl'] kbd,
+.msg-body[dir='rtl'] samp,
+.msg-body[dir='rtl'] tt,
+.msg-body[dir='rtl'] a {
+  unicode-bidi: isolate;
+}
+
+.msg-body[dir='rtl'] code,
+.msg-body[dir='rtl'] kbd,
+.msg-body[dir='rtl'] samp,
+.msg-body[dir='rtl'] tt {
+  direction: ltr;
+}
+
+/* Code blocks, terminal output, diffs and math stay LTR even inside RTL text. */
+.chat-content-rtl .msg-body pre,
+.chat-content-rtl .msg-body pre *,
+.chat-content-rtl .msg-body .code-block,
+.chat-content-rtl .msg-body .code-block *,
+.chat-content-rtl .msg-body .diff-block,
+.chat-content-rtl .msg-body .diff-block *,
+.chat-content-rtl .msg-body .katex,
+.chat-content-rtl .msg-body .katex *,
+.chat-content-rtl .tool-call-group-body,
+.chat-content-rtl .tool-call-group-body *,
+.chat-content-rtl .tool-result,
+.chat-content-rtl .tool-result * {
+  direction: ltr;
+  text-align: left;
+  unicode-bidi: isolate;
+}
+
+/* Composer: let the browser pick direction from the first strong character. */
+.composer-box textarea,
+textarea#msg {
+  unicode-bidi: plaintext;
+  text-align: start;
+}
