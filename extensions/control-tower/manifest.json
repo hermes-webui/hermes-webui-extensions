@@ -1,0 +1,148 @@
+{
+  "extensions": [
+    {
+      "id": "control-tower",
+      "name": "Control Tower",
+      "version": "0.4.6",
+      "scripts": [
+        "assets/control-tower.js"
+      ],
+      "stylesheets": [
+        "assets/control-tower.css"
+      ],
+      "permissions": {
+        "storage": {
+          "owned": true
+        },
+        "webui_api": {
+          "read": [
+            "/api/extensions/status",
+            "/api/provider/quota",
+            "/api/sessions",
+            "sessions"
+          ],
+          "write": []
+        }
+      },
+      "settings_schema": [
+        {
+          "key": "model",
+          "type": "boolean",
+          "label": "Model & context",
+          "description": "Show the serving route, context pressure and available turn telemetry.",
+          "default": false
+        },
+        {
+          "key": "spend",
+          "type": "boolean",
+          "label": "Chat spend",
+          "description": "Show the current chat\u2019s Core list-price estimate in USD.",
+          "default": false
+        },
+        {
+          "key": "quota",
+          "type": "boolean",
+          "label": "Quotas",
+          "description": "Track Claude and Codex quotas side by side, or full width when only one reports an allowance.",
+          "default": false
+        },
+        {
+          "key": "agents",
+          "type": "boolean",
+          "label": "Agents",
+          "description": "Show delegated sessions for the current chat in a numbered grid.",
+          "default": false
+        },
+        {
+          "key": "thoughts",
+          "type": "boolean",
+          "label": "Thoughts",
+          "description": "Show full provider-visible reasoning as Core receives it, with a Focus view.",
+          "default": false
+        },
+        {
+          "key": "agent_slots",
+          "type": "integer",
+          "label": "Agent slots",
+          "description": "Number of slots in the Agents grid (1\u201324). Defaults to 12.",
+          "default": 12
+        },
+        {
+          "key": "accent",
+          "type": "enum",
+          "label": "Accent",
+          "default": "green",
+          "options": [
+            {
+              "value": "green",
+              "label": "Green"
+            },
+            {
+              "value": "theme",
+              "label": "Follow theme"
+            }
+          ],
+          "description": "Use Control Tower\u2019s green indicators or follow the active theme."
+        },
+        {
+          "key": "card_order",
+          "type": "string",
+          "label": "Card order",
+          "description": "Comma-separated card IDs: model, agents, thoughts.",
+          "default": "model,agents,thoughts"
+        },
+        {
+          "key": "quota_forecast",
+          "type": "boolean",
+          "label": "Quota forecast",
+          "description": "Store a short local allowance history while Quotas is enabled to estimate risk before reset.",
+          "default": true
+        },
+        {
+          "key": "compress_amber",
+          "type": "integer",
+          "label": "Compression amber threshold",
+          "default": 2,
+          "description": "Compression count at which the caution lamp turns amber."
+        },
+        {
+          "key": "compress_red",
+          "type": "integer",
+          "label": "Compression red threshold",
+          "default": 3,
+          "description": "Compression count at which the hand-off warning turns red."
+        },
+        {
+          "key": "stallAmber",
+          "type": "integer",
+          "label": "No output warning (seconds)",
+          "default": 45,
+          "description": "Seconds without observed output before showing No output."
+        },
+        {
+          "key": "stallRed",
+          "type": "integer",
+          "label": "Stalled warning (seconds)",
+          "default": 120,
+          "description": "Seconds without observed output before showing Stalled."
+        },
+        {
+          "key": "tool_stall",
+          "type": "integer",
+          "label": "Tool stall warning (seconds)",
+          "description": "Turn red when one tool has run this long without new output. Minimum positive value is 60 seconds; 0 disables the warning.",
+          "default": 600,
+          "min": 0,
+          "max": 86400
+        },
+        {
+          "key": "plan",
+          "label": "Plan progress",
+          "type": "boolean",
+          "default": false,
+          "description": "Show a compact plan strip inside Thoughts when the current chat has a plan."
+        }
+      ]
+    }
+  ]
+}
