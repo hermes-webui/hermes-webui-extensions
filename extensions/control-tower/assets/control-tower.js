@@ -21,12 +21,12 @@
     approval:sid=>typeof _approvalPendingBySession!=='undefined' && typeof _approvalPendingBySession?.has==='function' && _approvalPendingBySession.has(sid),
     clarify:sid=>typeof _clarifyPendingBySession!=='undefined' && typeof _clarifyPendingBySession?.has==='function' && _clarifyPendingBySession.has(sid),
     promptCard:kind=>document.querySelector(kind==='approval'?'#approvalCard.visible':'#clarifyCard.visible'),
-    promptParts:card=>({toggle:card.querySelector('button[aria-expanded="false"][id$="Collapse"]'),target:card.querySelector('h1,h2,h3,h4,[role=heading]') || card}),
+    promptParts:card=>({toggle:card.querySelector('button[aria-expanded="false"][id$="Collapse"]'),target:card.querySelector('span#approvalHeading,span#clarifyHeading')}),
     decision:()=>{
       const rendered=[...document.querySelectorAll('#mainChat [data-role="assistant"]')].findLast(row=>!row.closest('#liveAssistantTurn,[data-live-assistant="1"],[data-live-assistant-turn="1"],[data-live-stream-owned="1"]') && row.querySelector('.msg-body')?.textContent.trim());
       return rendered?.querySelector('.hdc-card[data-hdc]:not(.hdc-locked)');
     },
-    composer:()=>document.querySelector('#mainChat #composerMobileConfigBtn'),
+    composer:()=>document.querySelector('#mainChat .composer-box > .composer-footer'),
     composerInput:()=>document.querySelector('#mainChat #msg'),
     surface:node=>node?.closest('.layout > main.main'),
     visibleChat:node=>!!node?.closest('#mainChat')?.getClientRects().length,
@@ -45,11 +45,42 @@
     routes:{status:'/api/extensions/status',agents:'/api/sessions?exclude_hidden=1',quota:provider=>`/api/provider/quota?provider=${encodeURIComponent(provider)}`},
   };
   const state=core.state;
-  const identityOf=chat=>chat?.session?.session_id && !core.loading() && profile(chat.session.profile)===profile(chat.activeProfile) ? JSON.stringify([profile(chat.activeProfile),chat.session.session_id]) : '';
   const activateKey=event=>!event.isComposing && (event.key==='Enter' || event.key===' ');
   const containActivation=event=>{ if (activateKey(event)) event.stopPropagation(); };
-  const suppressPassiveActivation=event=>{ if (activateKey(event)) { event.stopPropagation(); event.preventDefault(); } };
+  let releasePromptFocus, focusedJumpTarget;
+  function focusPromptLabel(target, passiveLabel=true) {
+    releasePromptFocus?.();
+    if (!target) return;
+    const previous=target.getAttribute('tabindex');
+    const hooks=new AbortController();
+    focusedJumpTarget=target;
+    releasePromptFocus=()=>{
+      releasePromptFocus=null; focusedJumpTarget=null;
+      hooks.abort();
+      if (target.getAttribute('tabindex')!=='-1') return;
+      if (previous===null) target.removeAttribute('tabindex');
+      else target.setAttribute('tabindex',previous);
+    };
+    const suppress=event=>{
+      if (event.target===target && activateKey(event)) { event.stopPropagation(); event.preventDefault(); }
+    };
+    target.tabIndex=-1;
+    if (passiveLabel) for (const type of ['keydown','keyup']) target.addEventListener(type,suppress,{signal:hooks.signal});
+    target.addEventListener('blur',releasePromptFocus,{once:true,signal:hooks.signal});
+    target.focus({preventScroll:true});
+    if (document.activeElement!==target) releasePromptFocus?.();
+  }
   const profile = v => txt(v) || 'default';
+  const profileIn=(value,chat)=>{
+    const name=profile(value);
+    return chat?.activeProfileIsDefault===true && name===profile(chat.activeProfile) ? 'default' : name;
+  };
+  const monitorIdentity=chat=>{
+    const session=chat?.session;
+    const scope=profileIn(chat?.activeProfile,chat);
+    return session?.session_id && !core.loading() && profileIn(session.profile,chat)===scope
+      ? JSON.stringify([scope,session.session_id]) : '';
+  };
   const el = (tag, cls='', value='') => {
     const node = document.createElement(tag);
     if (cls) node.className = cls;
@@ -93,7 +124,6 @@
   let launch, dock, phone, status, statusText, statusCard, focusButton, closeButton, focus = false, opened = false;
   const narrow = matchMedia('(max-width: 1100px)');
   let key = '', modelKey = '', active = {}, activity, motion = 'idle';
-  const agentProgress = new Map();
   const panels = new Map();
   const requests = new Map();
   function clearRequest(part) {
@@ -103,17 +133,19 @@
     requests.delete(part);
   }
   function resetData() {
+    releasePromptFocus?.();
     for (const part of requests.keys()) clearRequest(part);
     if (dock?.contains(document.activeElement) && document.activeElement !== closeButton) closeButton.focus({preventScroll:true});
     for (const {body,section} of panels.values()) {body.replaceChildren();section.querySelector('.ct-stream-aside')?.remove();}
     for (const panel of panels.values()) { panel.sig = ''; panel.view?.controller?.abort(); panel.view = null; }
     key = '';
-    activity = null; agentProgress.clear();
+    activity = null;
     modelKey = '';
   }
   function closePanel(restore = true) {
     if (!opened) return;
     opened = false;
+    releasePromptFocus?.();
     streamWatch?.controller.abort(); bgWatch?.controller.abort(); streamWatch=null; bgWatch=null; observations=null;
     phone?.close();
     dock?.remove();
@@ -234,18 +266,15 @@
       const promptJump=button('ct-prompt-jump',''); promptJump.hidden=true;
       promptJump.addEventListener('click',()=>{
         const chat=state(), sid=chat?.session?.session_id;
-        if (!sid || JSON.stringify([profile(chat.activeProfile),sid])!==key) return;
+        if (!sid || monitorIdentity(chat)!==key) return;
         const prompt=inputPrompt(chat,sid);
         if (!prompt?.node) return;
         if (phone?.open) closePanel(false);
         const {toggle,target}=core.promptParts(prompt.node);
         toggle?.click();
-        target.tabIndex=-1;
-        // Pin the global keyboard shortcut to explicit Core controls, not this passive focus target.
-        target.addEventListener('keydown',suppressPassiveActivation,{signal});
-        target.addEventListener('keyup',suppressPassiveActivation,{signal});
         prompt.node.scrollIntoView({block:'nearest',behavior:'instant'});
-        target.focus({preventScroll:true});
+        if (prompt.kind==='decision') focusPromptLabel(prompt.node,false);
+        else focusPromptLabel(target);
       },{signal});
       status.append(promptJump);
       status.firstChild.setAttribute('aria-hidden','true');
@@ -292,7 +321,7 @@
     }
   }
   function requestOwner() {
-    const chat=state(); return JSON.stringify([identityOf(chat),chat?.activeStreamId||'',chat?.session?.model||'',chat?.session?.model_provider||'']);
+    const chat=state(); return JSON.stringify([monitorIdentity(chat),profile(chat?.activeProfile),chat?.activeProfileIsDefault===true,chat?.activeStreamId||'',chat?.session?.model||'',chat?.session?.model_provider||'']);
   }
   function requestEnabled(part) {
     const prefs=ext.settings.values;
@@ -312,17 +341,18 @@
     if (!cache.controller && Date.now() >= cache.due) {
       const controller = new AbortController();
       cache.controller = controller;
-      const ownsRequest=()=>opened && !document.hidden && !controller.signal.aborted && requests.get(part)===cache && requestOwner()===owner && core.stream(state()?.session?.session_id)?.source===source && requestEnabled(part);
-      const timer = cache.timer = setTimeout(() => controller.abort(),10000);
+      const ownsRequest=()=>opened && !document.hidden && cache.controller===controller && requests.get(part)===cache && requestOwner()===owner && core.stream(state()?.session?.session_id)?.source===source && requestEnabled(part);
+      const fail=()=>{ if (ownsRequest()) { cache.result=undefined; cache.failed=true; } };
+      const timer = cache.timer = setTimeout(() => { fail(); controller.abort(); },10000);
       fetch(url, {credentials:'same-origin', redirect:'error', signal:controller.signal})
         .then(response => {
           if (!response.ok) throw new Error('Request failed');
           return response.json();
         }).then(data => {
-          if (!ownsRequest()) return;
+          if (controller.signal.aborted || !ownsRequest()) return;
           cache.result=select(data); cache.failed=false;
         })
-        .catch(() => { if (ownsRequest()) { cache.result = undefined; cache.failed = true; } })
+        .catch(() => { if (!controller.signal.aborted) fail(); })
         .finally(() => { clearTimeout(timer); cache.controller = null; cache.due = requestOwner()===owner ? Date.now()+interval : 0; });
     }
     return cache;
@@ -496,28 +526,35 @@
   }
   // Delegated sessions.
   function agentView(data, sid, scope) {
-    if (!Array.isArray(data?.sessions) || profile(data.active_profile) !== scope) return null;
-    const children = new Map();
+    const chat=state();
+    if (!Array.isArray(data?.sessions) || profileIn(data.active_profile,chat)!==scope) return null;
+    const children=new Map(), aliases=new Map();
+    const ids=values=>[...new Set(values.filter(value=>typeof value==='string' && value))];
     for (const item of data.sessions) {
-      if ((item?.source_tag || item?.raw_source || item?.session_source) !== 'subagent' || !item.parent_session_id || !item.session_id || profile(item.profile) !== scope) continue;
-      if (!children.has(item.parent_session_id)) children.set(item.parent_session_id,[]);
-      children.get(item.parent_session_id).push(item);
+      if (!item || typeof item.session_id!=='string' || !item.session_id || profileIn(item.profile,chat)!==scope) continue;
+      if (!aliases.has(item.session_id)) aliases.set(item.session_id,ids([item._lineage_root_id,item._lineage_tip_id]));
+      if ((item.source_tag || item.raw_source || item.session_source)!=='subagent') continue;
+      for (const parent of ids([item.parent_session_id,item._parent_lineage_root_id,item._parent_lineage_tip_id])) {
+        if (!children.has(parent)) children.set(parent,[]);
+        children.get(parent).push(item);
+      }
     }
-    const seen = new Set([sid]);
-    const queue = [sid];
-    const rows = [];
+    const queue=[sid], seen=new Set(queue), visited=new Set(), rows=[];
     for (let i=0;i<queue.length;i++) {
-      for (const child of children.get(queue[i]) || []) {
+      const parent=queue[i];
+      if (visited.has(parent)) continue;
+      visited.add(parent);
+      const ownAliases=aliases.get(parent)||[];
+      for (const alias of ownAliases) { seen.add(alias); if (!visited.has(alias)) queue.push(alias); }
+      for (const child of children.get(parent)||[]) {
         if (seen.has(child.session_id)) continue;
         seen.add(child.session_id);
         queue.push(child.session_id);
-        rows.push({id:child.session_id,title:txt(child.title)||'Delegated agent',model:txt(child.model),steps:child.actual_message_count ?? child.message_count,state:/^(error|failed|failure|timeout|interrupted|cancelled|canceled|aborted)(?:$|[_ -])/i.test(txt(child.end_reason))?'Failed':child.is_streaming===true?'Running':child.ended_at?'Finished':'Recorded'});
+        // The list only signals WebUI stream membership, not delegated runner outcome.
+        rows.push({id:child.session_id,title:txt(child.title)||'Delegated agent',model:txt(child.model),state:child.is_streaming===true?'Streaming':'Recorded'});
       }
     }
-    const sizes=rows.filter(a=>a.state==='Finished' && a.steps>0 && numeric(a.steps)).map(a=>a.steps).sort((a,b)=>a-b);
-    const baseline=sizes.length ? (sizes[Math.floor((sizes.length-1)/2)]+sizes[Math.floor(sizes.length/2)])/2 : 20;
-    for (const a of rows) a.progress=a.state==='Finished'?100 : a.state==='Running' && numeric(a.steps)?Math.min(95,Math.round(100*a.steps/baseline)):null;
-    rows.sort((a,b)=>Number(b.state==='Running')-Number(a.state==='Running'));
+    rows.sort((a,b)=>Number(b.state==='Streaming')-Number(a.state==='Streaming'));
     return rows;
   }
   function agentsPanel(sid, scope) {
@@ -555,15 +592,6 @@
       part.sig = '';
     }
     const sig = JSON.stringify([result,cache.failed]);
-    const now=Date.now();
-    const runningIds=new Set();
-    for (const item of result || []) {
-      if (item.state!=='Running') continue;
-      runningIds.add(item.id);
-      if (!agentProgress.has(item.id) || agentProgress.get(item.id).steps!==item.steps) agentProgress.set(item.id,{steps:item.steps,at:now});
-    }
-    for (const id of agentProgress.keys()) if (!runningIds.has(id)) agentProgress.delete(id);
-    for (const slot of part.view.slots) slot.node.dataset.quiet=String(slot.item?.state==='Running' && now-(agentProgress.get(slot.item.id)?.at ?? now)>=180_000);
     if (part.sig === sig) return;
     part.sig = sig;
     const view = part.view;
@@ -582,16 +610,14 @@
       }
       const {node,num,item} = slot;
       node.dataset.state = item?.state || 'Empty';
-      node.dataset.quiet=String(item?.state==='Running' && now-(agentProgress.get(item.id)?.at ?? now)>=180_000);
-      node.style.setProperty('--ct-progress',`${item?.progress || 0}%`);
       node.textContent = num;
-      node.title = item ? `Agent ${Number(num)} · ${item.state.toLowerCase()} · ${item.title}${item.progress != null ? ` · ~${item.progress}% (estimate)` : ''}${item.model ? ` · ${item.model}` : ''}` : 'Empty slot';
+      node.title = item ? `Agent ${Number(num)} · ${item.state.toLowerCase()} · ${item.title}${item.model ? ` · ${item.model}` : ''}` : 'Empty slot';
       node.setAttribute('aria-label',`${num}, ${item ? `${item.state.toLowerCase()} · ${item.title}` : 'empty'}`);
       node.disabled = !item;
     }
-    const running = (result || []).filter(item => item.state === 'Running').length;
+    const running = (result || []).filter(item => item.state === 'Streaming').length;
     view.summary.textContent = cache.failed || result === null ? 'Agent status unavailable.' : !result ? 'Loading delegated agents…' :
-      `${running} running · ${visible.length} of ${count}${result.length>count ? ` · +${result.length-count} not shown` : ''}`;
+      `${running} streaming · ${visible.length} of ${count}${result.length>count ? ` · +${result.length-count} not shown` : ''}`;
     if (focusedIndex>=0) {
       const target=view.slots[focusedIndex]?.node;
       (target && !target.disabled ? target : part.section.closest('.ct-card')?.querySelector('.ct-fold'))?.focus({preventScroll:true});
@@ -601,7 +627,7 @@
   function updateAgentDetail(view) {
     const selected = view.slots.find(slot => slot.item?.id === view.selected && slot.item)?.item;
     view.detail.hidden = !selected;
-    view.detail.textContent = selected ? `${selected.title} · ${selected.state}${selected.progress != null ? ` · ~${selected.progress}% (estimate)` : ''}${selected.model ? ` · ${selected.model}` : ''}` : '';
+    view.detail.textContent = selected ? `${selected.title} · ${selected.state}${selected.model ? ` · ${selected.model}` : ''}` : '';
     for (const {node,item} of view.slots) node.setAttribute('aria-expanded',String(!!selected && item === selected));
   }
   // Inlined ESM build of thought-rules.mjs for Core's classic script loader.
@@ -1000,7 +1026,11 @@ const highlight=createHighlighter({threshold:3,second:2,override:2,similarity:.8
     const stream=core.stream(sid);
     const turn=chat?.activeStreamId || '';
     if (!observations || observations.identity!==identity) observations={identity,turn,alerts:[],bgKeys:new Set()};
-    if (turn!==observations.turn) Object.assign(observations,{turn,alerts:[],todos:null,todosAt:0,bgAt:0});
+    if (turn!==observations.turn) {
+      Object.assign(observations,{turn,alerts:[],todos:null,todosAt:0,bgAt:0});
+      if (turn) observations.terminal=null;
+    }
+    if (streamWatch?.source!==stream?.source) Object.assign(observations,{todos:null,todosAt:0});
     function attach(previous,source,isTurn) {
       const signature=isTurn?JSON.stringify([identity,turn,stream?.streamId]):JSON.stringify([identity,turn]);
       if (previous && previous.source===source && previous.signature===signature) return previous;
@@ -1009,7 +1039,7 @@ const highlight=createHighlighter({threshold:3,second:2,override:2,similarity:.8
       const controller=new AbortController();
       for (const kind of isTurn?['warning','apperror','error','todo_state','bg_task_complete']:['bg_task_complete']) source.addEventListener(kind,event=>{
         const current=state();
-        if (identityOf(current)!==identity || observations?.identity!==identity) return;
+        if (monitorIdentity(current)!==identity || observations?.identity!==identity) return;
         if (!opened || document.hidden || controller.signal.aborted) return;
         if (isTurn && (current.activeStreamId!==stream.streamId || core.stream(sid)?.source!==source)) return;
         if (!isTurn && (core.backgroundStream(sid)!==source || (current.activeStreamId || '')!==turn)) return;
@@ -1018,8 +1048,10 @@ const highlight=createHighlighter({threshold:3,second:2,override:2,similarity:.8
         try {data=JSON.parse(event.data||'{}');} catch {return;}
         if (!data || (data.session_id && data.session_id!==sid)) return;
         if (kind==='todo_state') {
-          if (!Array.isArray(data.todos) || Number(data.ts||0)<Number(observations.todosAt||0)) return;
-          observations.todos=data.todos.slice(0,100).map(x=>({content:txt(x?.content,400),status:txt(x?.status,24)})); observations.todosAt=data.ts||0;
+          const ts=Number(data.ts)||0;
+          const snapshot=planSnapshot(current,sid);
+          if (!Array.isArray(data.todos) || ts<Math.max(observations.todosAt||0,snapshot.ts)) return;
+          observations.todos=data.todos.slice(0,100).map(x=>({content:txt(x?.content,400),status:txt(x?.status,24)})); observations.todosAt=ts;
         } else if (kind==='bg_task_complete') {
           if (!data.event_id || observations.bgKeys.has(data.event_id)) return;
           observations.bgKeys.add(data.event_id);
@@ -1032,13 +1064,21 @@ const highlight=createHighlighter({threshold:3,second:2,override:2,similarity:.8
           if (observations.alerts.length>32) observations.alerts.shift();
         }
       },{signal:controller.signal});
-      return {source,signature,controller};
+      return {source,signature,controller,turn};
     }
     streamWatch=attach(streamWatch,stream?.source,true);
     bgWatch=attach(bgWatch,core.backgroundStream(sid),false);
   }
+  function planSnapshot(chat,sid) {
+    const flight=currentFlight(chat,sid);
+    const meta=Number(chat.todoStateMeta?.ts)||0;
+    const flightAt=Number(flight?.todoStateMeta?.ts)||0;
+    return Array.isArray(flight?.todos) && (flightAt>=meta || !Array.isArray(chat.todos))
+      ? {items:flight.todos,ts:flightAt} : {items:chat.todos,ts:meta};
+  }
   function planPanel(chat,sid) {
-    const plan=observations.todos || currentFlight(chat,sid)?.todos || chat.todos;
+    const snapshot=planSnapshot(chat,sid);
+    const plan=observations.todos && (!snapshot.ts || observations.todosAt>snapshot.ts) ? observations.todos : snapshot.items;
     const items=(Array.isArray(plan)?plan:[]).slice(0,100).filter(x=>txt(x?.content)).map(x=>({content:txt(x.content,400),status:txt(x.status,24)}));
     const part=panels.get('plan');
     part.section.hidden=!items.length;
@@ -1072,6 +1112,7 @@ const highlight=createHighlighter({threshold:3,second:2,override:2,similarity:.8
     const anchor=core.composer();
     const main = core.surface(anchor);
     if (!enabled || !main) {
+      releasePromptFocus?.();
       closePanel(false);
       launch?.remove();
       return;
@@ -1082,7 +1123,12 @@ const highlight=createHighlighter({threshold:3,second:2,override:2,similarity:.8
       launch.setAttribute('aria-label','Tower — Control Tower');
       launch.setAttribute('aria-controls','ct-panel');
       launch.setAttribute('aria-expanded','false');
-      launch.addEventListener('keydown',containActivation,{signal});
+      launch.addEventListener('keydown',event=>{
+        containActivation(event);
+        if (opened && event.key==='Escape' && !event.isComposing && !event.defaultPrevented) {
+          event.preventDefault(); event.stopPropagation(); closePanel();
+        }
+      },{signal});
       launch.addEventListener('keyup',containActivation,{signal});
       launch.addEventListener('click', () => {
         const host = core.surface(launch);
@@ -1090,14 +1136,14 @@ const highlight=createHighlighter({threshold:3,second:2,override:2,similarity:.8
       },{signal});
     }
     if (launch.nextElementSibling !== anchor) anchor.before(launch);
-    if (!core.visibleChat(anchor)) { closePanel(false); return; }
+    if (!core.visibleChat(anchor)) { releasePromptFocus?.(); closePanel(false); return; }
     if (!opened) return;
     mount(main);
     const chat = state();
     const session = chat?.session;
-    const scope = profile(chat?.activeProfile);
+    const scope = profileIn(chat?.activeProfile,chat);
     const sid = txt(session?.session_id);
-    const identity = identityOf(chat);
+    const identity = monitorIdentity(chat);
     const valid = !!identity;
     if (identity !== key) { resetData(); key = identity; }
     watchTelemetry(chat,sid,identity);
@@ -1153,7 +1199,7 @@ const highlight=createHighlighter({threshold:3,second:2,override:2,similarity:.8
     }
     if (show('agents')) agentsPanel(sid,scope);
     if (show('thoughts')) thoughtsPanel(chat,sid,last);
-    const entries=observations.alerts;
+    const entries=observations.terminal ? [...observations.alerts.filter(item=>!item.red),observations.terminal] : observations.alerts;
     alerts.hidden=!entries.length;
     const alertText=entries.length ? String(entries.length) : '';
     if (alerts.textContent!==alertText) alerts.textContent=alertText;
@@ -1174,7 +1220,7 @@ const highlight=createHighlighter({threshold:3,second:2,override:2,similarity:.8
       let signal='idle';
       if (id==='model') signal=signalOf(card);
       if (id==='thoughts') signal=motion;
-      if (id==='agents') signal=card.querySelector('.ct-agent[data-state="Failed"]')?'red':card.querySelector('.ct-agent[data-quiet="true"]')?'amber':card.querySelector('.ct-agent[data-state="Running"]')?'green':'idle';
+      if (id==='agents') signal=card.querySelector('.ct-agent[data-state="Streaming"]')?'green':'idle';
       const lamp=card.querySelector('.ct-card-lamp');
       if (lamp.dataset.level!==signal) {
         lamp.dataset.level=signal;
@@ -1227,10 +1273,28 @@ const highlight=createHighlighter({threshold:3,second:2,override:2,similarity:.8
     if (document.hidden) {
       clearTimeout(timer); cancelAnimationFrame(frame); timer=frame=0;
       for (const part of requests.keys()) clearRequest(part);
+      if (observations) Object.assign(observations,{todos:null,todosAt:0});
     } else wake();
   },{signal});
   const unsubscribe=core.subscribe((type,event)=>{
-    if (!opened || state()?.session?.session_id !== event.sessionId) return;
+    const chat=state(), identity=monitorIdentity(chat);
+    if (!opened || !identity || chat.session.session_id!==event.sessionId) return;
+    if (type==='turn:start' && event.streamId && chat.activeStreamId===event.streamId) {
+      // Capture the native start before the first stream event can settle it.
+      if (observations?.identity!==identity) observations={identity,turn:'',alerts:[],bgKeys:new Set()};
+      if (observations.turn!==event.streamId) {
+        Object.assign(observations,{turn:event.streamId,alerts:[],todos:null,todosAt:0,bgAt:0,terminal:null});
+      }
+    }
+    if (type==='turn:error' && observations?.identity===identity && event.streamId &&
+        (chat.activeStreamId || observations.turn)===event.streamId) {
+      // Native settlement can remove LIVE_STREAMS and clear the active ID before
+      // dispatch. Never accept a different turn or a still-present replacement.
+      const live=core.stream(event.sessionId);
+      if (!live || (live.streamId===event.streamId && (!streamWatch || streamWatch.turn!==event.streamId || live.source===streamWatch.source))) {
+        observations.terminal={red:true,msg:'Turn failed · see chat for details'};
+      }
+    }
     const agents = requests.get('agents');
     if (agents) agents.due = 0;
     wake();
@@ -1241,10 +1305,15 @@ const highlight=createHighlighter({threshold:3,second:2,override:2,similarity:.8
   const wakeFromControl=event=>{ if (!dock?.contains(event.target)) wake(); };
   for (const event of ['click','change','input','keydown']) document.addEventListener(event,wakeFromControl,{signal});
   const mainHost=core.mountPoint();
-  const coreObserver=new MutationObserver(wake);
+  const coreObserver=new MutationObserver(()=>{
+    // Some browsers omit blur when the focused node is removed.
+    if (focusedJumpTarget && !focusedJumpTarget.isConnected) releasePromptFocus?.();
+    wake();
+  });
   if (mainHost) coreObserver.observe(mainHost,{childList:true,subtree:true});
   function dispose(restore=false) {
     if (signal.aborted) return;
+    releasePromptFocus?.();
     const restoreFocus=restore && (dock?.contains(document.activeElement) || launch===document.activeElement);
     clearTimeout(timer); cancelAnimationFrame(frame); timer=frame=0;
     closePanel(false);

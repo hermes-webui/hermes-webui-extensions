@@ -13,7 +13,7 @@ Flightdeck focuses on live agent instruments and receipts. Tower pairs a continu
 - Dock beside chat on desktop, or open a dialog on narrow screens.
 - See model, context pressure, last-turn tools and timing, chat spend and subscription quota. Two reporting providers share one row; one uses the full row.
 - Read provider-visible reasoning by turn and step. Scroll back without losing your place, jump to the latest step or open Focus. An optional Plan strip shows the current item and completion count.
-- Track delegated sessions with numbered slots. In-progress fills are estimates, not actual completion percentages.
+- See recorded delegated sessions and which have an observable WebUI stream in numbered slots. Neither state reports completion or failure.
 - Fold cards by selecting their headings. Drag a grip, or press Alt+Up or Alt+Down on the grip to reorder.
 
 ## What the colours mean
@@ -68,11 +68,11 @@ No continuous repaint loop runs with the dock closed. When open, the dock checks
 
 ## Accessibility
 
-Tabs reach controls, fold buttons report expanded state, agent slots have state labels, and Escape closes the dock or dialog. Use Alt+Up/Down on a card grip to reorder. Reduced motion keeps the colour and text cues and suppresses kinetic effects. Plan details are available by hovering or focusing its row.
+Tabs reach controls and agent slots have state labels. Escape closes the dock from the Tower launcher or the dock, and closes the phone dialog. Jumping to a native prompt focuses its label without answering it. Use Alt+Up/Down on a card grip to reorder. Reduced motion keeps the colour and text cues and suppresses kinetic effects. Plan details are available by hovering or focusing its row.
 
 ## Compatibility and limitations
 
-Tested locally in Chromium on Hermes WebUI Core `b1c2bea92ee8` using synthetic data. Requires manifest bundles, Core-owned storage, native extension settings and the Core turn lifecycle API. Other browsers and live provider billing were not tested. Only reasoning and progress that Core can see are shown. A running tool shares the ordinary green Working state and is excluded from the no-output timer. The separate tool warning turns red only after a single call exceeds the configured duration without new output. Quota forecasts are estimates, and stalled means the tab has not observed output, not that the server has failed. Screenshots use synthetic data.
+The 0.4.6 follow-up was tested in Chromium on Hermes WebUI Core `c9ee242ccbd9` using synthetic data. The older gallery workflow pin `b1c2bea92ee8` was checked for read-only rendering and telemetry only; it is not a supported baseline for the native prompt keyboard assertions. See [the opt-in regression runner](../../scripts/control-tower-browser/test-control-tower-browser.md). Requires manifest bundles, Core-owned storage, native extension settings and the Core turn lifecycle API. Other browsers and live provider billing were not tested. Only reasoning and progress that Core can see are shown. A running tool shares the ordinary green Working state and is excluded from the no-output timer. The separate tool warning turns red only after a single call exceeds the configured duration without new output. Quota forecasts are estimates, and stalled means the tab has not observed output, not that the server has failed. Screenshots use synthetic data.
 
 ### Core integration
 

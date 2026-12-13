@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.4.6
+
+- Give the Tower launcher its own row in the composer so it does not overlap Send or its tooltip.
+
+- Keep the failure indicator when Core settles a turn before the next display update; focus the rendered decision card when jumping to it by keyboard.
+
+- Keep native prompt controls and typing intact after jumping to a prompt; Escape closes the dock from its launcher.
+- Recognize Core’s renamed root profile and compressed parent lineage. Show only recorded sessions and observable WebUI streaming, not inferred outcomes.
+- Show unavailable telemetry after a current read times out, resync Plan from Core, and retain a terminal failure after settlement.
+
 ## 0.4.5
 
 - Release monitored event handlers and pending reads when Core disables or removes Tower.

@@ -3,7 +3,7 @@
     {
       "id": "control-tower",
       "name": "Control Tower",
-      "version": "0.4.5",
+      "version": "0.4.6",
       "scripts": [
         "assets/control-tower.js"
       ],

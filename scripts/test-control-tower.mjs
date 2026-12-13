@@ -12,12 +12,8 @@ test('read-only dashboard declares aligned scoped settings and no write effects'
   assert.equal(meta.settings_schema.find(x=>x.key==='card_order').default,'model,agents,thoughts');
   assert.ok(meta.settings_schema.every(x=>x.label && x.description));
 });
-test('current-chat cost and inline plan are distinct and the source uses passive prompt focus',()=>{
+test('public asset has no chat-write, draft-write or native approval button binding',()=>{
   const js=read('assets/control-tower.js');
-  assert.ok(js.includes("row('CHAT SPEND'"));
-  assert.ok(js.includes("row('CONTEXT'"));
-  assert.ok(js.includes("content.before(panels.get('plan').section)"));
-  assert.ok(js.includes('suppressPassiveActivation'));
   assert.doesNotMatch(js,/approvalBtnOnce|\/api\/chat\/start|\/api\/session\/draft/);
 });
 

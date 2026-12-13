@@ -2,7 +2,7 @@
   "id": "control-tower",
   "name": "Control Tower",
   "description": "An opt-in chat monitor for model context, estimated API spend, subscription quotas, delegated agents and provider-visible reasoning.",
-  "version": "0.4.5",
+  "version": "0.4.6",
   "author": "Y0UNGV1C10U5",
   "license": "MIT",
   "assets": {
