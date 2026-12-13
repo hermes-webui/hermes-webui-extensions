@@ -10,6 +10,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 import traceback
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -29,6 +30,43 @@ def check(name, passed, evidence=None):
     if not passed:
         raise AssertionError(f'{name}: {evidence}')
 
+# Answer for Core's boot-time update check, supplied by this test (see below).
+UPDATE_AVAILABLE={'webui':{'behind':1,'branch':'fixture'},'agent':{'behind':0},'include_agent':True,'channel':'stable'}
+
+def at_latest(scroll):
+    return len(scroll)==2 and all(s['max']>0 and s['top']>=s['max']-2 for s in scroll)
+
+def settled_scroll(page, budget_ms=5000, banner=None, shorter_than=None, taller_than=None, heights=None):
+    """Read every card's scroll position once it has settled at the latest exchange.
+
+    settled is True only when one reading meets every condition below and is
+    unchanged on the next animation frame. When the budget runs out first,
+    settled is False and the result is a final reading for the evidence.
+      always        the latest-exchange predicate (at_latest)
+      banner        Core's update banner shown (True) or not shown (False)
+      shorter_than  an earlier reading: same viewport, every card body shorter
+                    and scrolled past that reading's bottom
+      taller_than   an earlier reading: same viewport, every card body taller
+      heights       every card body exactly these heights, same viewport
+    """
+    return page.evaluate('''([budget,banner,shorter,taller,heights])=>new Promise(resolve=>{
+        const read=()=>{const b=document.getElementById("updateBanner");return {view:[innerWidth,innerHeight],
+            banner:!!b&&b.classList.contains("visible")&&getComputedStyle(b).display!=="none",
+            tiles:chatTilingState.tiles.filter(t=>t.sid).map(t=>{const e=t.el.querySelector(".ext-tile-body");return {top:e.scrollTop,max:e.scrollHeight-e.clientHeight,height:e.clientHeight}})}};
+        const same=(s,ref)=>s.view.join()===ref.view.join()&&s.tiles.length===ref.tiles.length;
+        const ok=s=>s.tiles.length===2&&s.tiles.every(x=>x.max>0&&x.top>=x.max-2)
+            &&(banner===null||s.banner===banner)
+            &&(!shorter||same(s,shorter)&&s.tiles.every((x,i)=>x.height<shorter.tiles[i].height&&x.top>shorter.tiles[i].max+2))
+            &&(!taller||same(s,taller)&&s.tiles.every((x,i)=>x.height>taller.tiles[i].height))
+            &&(!heights||same(s,heights)&&s.tiles.every((x,i)=>x.height===heights.tiles[i].height));
+        let previous=null,done=false;
+        const finish=(settled,s)=>{if(done)return;done=true;clearTimeout(timer);resolve({settled,...s})};
+        const timer=setTimeout(()=>finish(false,read()),budget);
+        const frame=()=>{if(done)return;const s=read(),key=JSON.stringify(s),good=ok(s);
+            if(good&&key===previous)return finish(true,s);
+            previous=good?key:null;requestAnimationFrame(frame)};
+        requestAnimationFrame(frame)})''',[budget_ms,banner,shorter_than,taller_than,heights])
+
 try:
     proc,log,url,_ = smoke._start_server(core_dir=CORE, extension_root=EXTENSIONS,
         manifest_relative='chat-tiling/manifest.json',state_root=OUT/'state',
@@ -39,13 +77,30 @@ try:
         def trap(route):
             dangerous.append({'method':route.request.method,'path':urlsplit(route.request.url).path})
             route.fulfill(status=409,json={'error':'test trap; no action performed'})
-        def context():
+        def context(update_fixture=None):
             ctx=browser.new_context(viewport={'width':1440,'height':950},service_workers='block',has_touch=True)
             events=smoke._install_network_guards(ctx)
             for path in ['approval/respond','chat/start','chat/cancel','session/delete']:
                 ctx.route('**/api/'+path+'**',trap)
+            if update_fixture is not None:
+                def hold(route):
+                    # Until it is answered, hold POSTs to this server's update check
+                    # from the main frame of this context's first page (the boot
+                    # check). Everything else, and everything after the answer,
+                    # falls through to the network guards and Core unchanged.
+                    request=route.request
+                    if not update_fixture['answered'] and request.method=='POST' and request.frame==request.frame.page.main_frame and request.frame.page==ctx.pages[0]:
+                        update_fixture['held'].append(route)
+                    else:route.fallback()
+                origin=urlsplit(url)
+                ctx.route(lambda u:urlsplit(u)[:3]==(origin.scheme,origin.netloc,'/api/updates/check'),hold)
             return ctx,events
-        ctx,events=context()
+        # Core fires its boot-time update check without awaiting it, and the
+        # banner it may show resizes every card. Hold that request here so the
+        # resize happens when this test says so, not whenever the answer lands.
+        update_fixture={'held':[],'answered':False}
+        held_update_checks=update_fixture['held']
+        ctx,events=context(update_fixture)
         sids=[]
         for name in ['A','B','C']:
             r=ctx.request.post(url+'/api/session/import',data={'title':'Snapshot '+name,
@@ -95,12 +150,38 @@ try:
         check('sidebar comparison uses real saved A/B history without navigation',state['sid']==sids[0] and not state['calls'] and 'Saved body A' in state['body'] and 'Saved body B' in state['body'],state)
         check('sole original composer and attachments preserved/inert',state['inputs']==1 and state['value']=='A-local-unsent' and state['files']==page.evaluate('testFiles') and state['inert'] and state['hidden']=='none' and state['nativeSame'],state)
         check('all cards are opaque snapshots; no live owner',not state['live'])
-        scroll=page.evaluate('()=>chatTilingState.tiles.filter(t=>t.sid).map(t=>{const b=t.el.querySelector(".ext-tile-body");return {top:b.scrollTop,max:b.scrollHeight-b.clientHeight}})')
-        check('snapshots open at the latest exchange',len(scroll)==2 and all(s['max']>0 and s['top']>=s['max']-2 for s in scroll),scroll)
+        opened=settled_scroll(page)
+        check('snapshots open at the latest exchange',opened['settled'] and at_latest(opened['tiles']) and not opened['banner'],opened)
+        # Answer the held boot check with "update available": Core shows its
+        # banner, every card body gets shorter, and pinned cards must scroll to
+        # the new bottom. Admission closes before anything is answered, so every
+        # held request is counted and answered, and none is left hanging.
+        deadline=time.monotonic()+10
+        while not held_update_checks and time.monotonic()<deadline:page.wait_for_timeout(50)
+        update_fixture['answered']=True  # close admission first: anything later goes to Core
+        held_count=len(held_update_checks)
+        for route in held_update_checks:route.fulfill(json=UPDATE_AVAILABLE)
+        check('exactly one boot update check was held',held_count==1,held_count)
+        resized=settled_scroll(page,budget_ms=10000,banner=True,shorter_than=opened)
+        check("snapshots stay at the latest exchange when Core's update banner resizes the cards",resized['settled'],{'opened':opened,'resized':resized})
+        # The banner is tied to the resize: taking only the banner out of the
+        # layout must make every card body taller, and putting it back must return
+        # them to exactly the resized heights, with the cards at the latest
+        # exchange each time. This shows the banner changes the cards' heights; it
+        # does not measure how much of the resize the banner accounts for.
+        page.evaluate('()=>{document.getElementById("updateBanner").style.display="none"}')
+        without=settled_scroll(page,banner=False,taller_than=resized)
+        page.evaluate('()=>{document.getElementById("updateBanner").style.display=""}')
+        again=settled_scroll(page,banner=True,heights=resized)
+        check("hiding the banner makes the cards taller and showing it restores the resized heights",without['settled'] and again['settled'],{'without_banner':without,'banner_back':again})
         page.evaluate('()=>{chatTilingState.tiles[0].el.querySelector(".ext-tile-body").scrollTop=40}')
         page.wait_for_timeout(100)
         page.evaluate('()=>hideGridExt(false)');page.evaluate('async()=>await showGridExt(2,1)')
         check('reading position survives leaving and reopening the grid',page.evaluate('chatTilingState.tiles[0].el.querySelector(".ext-tile-body").scrollTop')==40)
+        # Control: a card that stays away from the end must not settle and must
+        # still fail the same predicate, so the reads above cannot pass by themselves.
+        held=settled_scroll(page,budget_ms=400)
+        check('control: a card held away from the end still fails the latest-exchange check',not held['settled'] and len(held['tiles'])==2 and held['tiles'][0]['top']<held['tiles'][0]['max']-2 and not at_latest(held['tiles']),held)
         check('snapshot controls leave persisted drafts untouched',{sid:persisted(sid) for sid in sids}==baseline)
         for width,height in [(1440,950),(768,1024),(390,844)]:
             page.set_viewport_size({'width':width,'height':height})
