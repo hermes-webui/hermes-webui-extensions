@@ -42,7 +42,9 @@
   // classification is never marked owned. Restoration iterates this map
   // rather than querying the DOM, so nodes moved out of .msg-body or
   // detached and reinserted while inactive are still restored. Entries
-  // are dropped on toggle-off.
+  // are dropped on toggle-off, and also when their node leaves the
+  // transcript (see releaseSubtree), so discarded transcript generations
+  // are not retained by the map while RTL stays enabled.
   const ownedDir = new Map();
 
   function setOwnedDir(el, dir) {
@@ -75,6 +77,21 @@
 
   function clearOwnedDirs() {
     Array.from(ownedDir.keys()).forEach(clearOwnedDir);
+  }
+
+  // A node (and its owned descendants) left the transcript — removed,
+  // replaced via innerHTML, or moved out. Restore each owned change and
+  // release the entries so discarded generations can be collected. A
+  // node deliberately retained and reinserted later is reclassified from
+  // its restored original state at that point.
+  function releaseSubtree(root) {
+    if (!root || root.nodeType !== 1) return;
+    if (ownedDir.has(root)) clearOwnedDir(root);
+    if (root.querySelectorAll) {
+      root.querySelectorAll('*').forEach((el) => {
+        if (ownedDir.has(el)) clearOwnedDir(el);
+      });
+    }
   }
 
   function rtlActive() {
@@ -139,19 +156,72 @@
   // ---- Composer -----------------------------------------------------------
   // dir="auto" alone loses to Core's `.chat-content-rtl textarea#msg` rule,
   // so classify the draft ourselves following the native first-strong
-  // contract: directional marks (U+200E/U+200F, U+202A-U+202E, U+2066-U+2069)
-  // are strong, letters of right-to-left scripts are strong RTL, other
-  // letters are strong LTR, and digits, punctuation and other weak/neutral
-  // characters are skipped. Membership in an Arabic range alone is not
-  // enough — U+06F1 (digit) and U+060C (comma) are weak/neutral.
-  function firstStrongDir(text) {
+  // contract. Where the engine demonstrably computes dir="auto" direction
+  // (verified once on a reusable probe textarea), ask it directly — that
+  // is parity by construction, covering strong non-letters (U+061C ALM,
+  // U+05BE maqaf), embedding controls (not decisive), and supplementary
+  // scripts alike. Where it does not (jsdom, older engines), fall back to
+  // a bidi-direction classifier: strong marks are decisive, letters of
+  // right-to-left scripts are strong RTL and other letters strong LTR,
+  // and embedding controls, digits and punctuation are skipped.
+  let nativeProbe = null;
+  let nativeProbeWorks = null;
+
+  function nativeFirstStrongDir(text) {
+    if (nativeProbeWorks === false) return null;
+    try {
+      if (!nativeProbe) {
+        if (!window.getComputedStyle || !document.body) return null;
+        nativeProbe = document.createElement('textarea');
+        nativeProbe.setAttribute('dir', 'auto');
+        nativeProbe.setAttribute('aria-hidden', 'true');
+        nativeProbe.tabIndex = -1;
+        nativeProbe.setAttribute('style', 'position:fixed;left:-9999px;top:0;width:1px;height:1px;visibility:hidden;');
+        document.body.appendChild(nativeProbe);
+        nativeProbe.value = 'hello';
+        const en = window.getComputedStyle(nativeProbe).direction;
+        nativeProbe.value = '\u0633\u0644\u0627\u0645';
+        const fa = window.getComputedStyle(nativeProbe).direction;
+        nativeProbeWorks = en === 'ltr' && fa === 'rtl';
+        if (!nativeProbeWorks) {
+          nativeProbe.remove();
+          nativeProbe = null;
+          return null;
+        }
+      }
+      nativeProbe.value = String(text || '');
+      const dir = window.getComputedStyle(nativeProbe).direction;
+      return dir === 'rtl' || dir === 'ltr' ? dir : null;
+    } catch (err) {
+      nativeProbeWorks = false;
+      return null;
+    }
+  }
+
+  function fallbackFirstStrongDir(text) {
     for (const ch of String(text || '')) {
-      if (ch === '\u200F' || ch === '\u202B' || ch === '\u202E' || ch === '\u2067') return 'rtl';
-      if (ch === '\u200E' || ch === '\u202A' || ch === '\u202D' || ch === '\u2066') return 'ltr';
+      // Strong direction marks / non-letter strongs: ARABIC LETTER MARK
+      // (AL), RIGHT-TO-LEFT MARK (R), Hebrew maqaf (R), LEFT-TO-RIGHT
+      // MARK (L). Embedding controls (U+202A-U+202E, U+2066-U+2069) are
+      // deliberately not decisive here.
+      if (ch === '\u061C' || ch === '\u200F' || ch === '\u05BE') return 'rtl';
+      if (ch === '\u200E') return 'ltr';
       if (!LETTER_RE.test(ch)) continue;
       return RTL_SCRIPT_RE.test(ch) ? 'rtl' : 'ltr';
     }
     return null;
+  }
+
+  function firstStrongDir(text) {
+    const value = String(text || '');
+    if (!value) return null;
+    const fallback = fallbackFirstStrongDir(value);
+    const native = nativeFirstStrongDir(value);
+    // Weak-only drafts (digits/punctuation/controls with no strong
+    // character) return null so the caller applies its active-mode
+    // default, matching the previous behavior for empty drafts.
+    if (fallback === null) return null;
+    return native || fallback;
   }
 
   function updateComposerDir(el) {
@@ -186,7 +256,12 @@
     queued.clear();
 
     items.forEach((el) => {
-      if (!el.isConnected) return;
+      if (!el.isConnected) {
+        // Queued, then discarded before the flush: release its subtree
+        // instead of retaining it in the ownership map.
+        releaseSubtree(el);
+        return;
+      }
       if (el.matches && el.matches('.msg-body')) {
         processBody(el);
         return;
@@ -263,6 +338,10 @@
               mutation.addedNodes.forEach((node) => {
                 if (node.nodeType === 1) queue(node);
               });
+              // Nodes leaving the transcript (removal, innerHTML
+              // replacement, reparenting out) release their ownership
+              // entries and restore their original dir state.
+              mutation.removedNodes.forEach(releaseSubtree);
             } else if (mutation.type === 'characterData') {
               queueFromTarget(mutation.target);
             }

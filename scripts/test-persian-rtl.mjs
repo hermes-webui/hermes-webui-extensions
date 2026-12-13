@@ -31,6 +31,8 @@ check(css.includes("textarea#msg[dir='ltr']"), 'CSS outranks the Core composer r
 check(css.includes('direction: ltr !important'), 'protected-output rules outrank per-block [dir] rules');
 check(css.includes('.csv-table') && css.includes('.skill-file-path'), 'CSS protection covers CSV tables and skill file paths');
 check(source.includes('.csv-table'), 'script excludes CSV tables from classification');
+check(source.includes('releaseSubtree'), 'script releases ownership for nodes leaving the transcript');
+check(source.includes('061C'), 'first-strong fallback treats ARABIC LETTER MARK as strong');
 
 // Minimal stand-ins for the Core rules the extension has to cooperate with
 // (static/style.css `.chat-content-rtl` block and the base physical rules),
@@ -77,7 +79,7 @@ const dom = new JSDOM(`<!doctype html>
           <blockquote>نکته: اعداد جدول بر اساس دلار محاسبه شده‌اند.</blockquote>
           <div class="code-block"><p dir="rtl" id="protected-p">Protected paragraph with a preset direction attribute inside a code block.</p></div>
           <table class="csv-table"><tbody><tr><td id="csv-fa">جمع فروش</td><td dir="rtl" id="csv-pre">بودجهٔ ماه</td><td>January</td></tr></tbody></table>
-          <table><tbody><tr><td>January</td><td id="md-fa-cell">جمع فروش</td></tr></tbody></table>
+          <table id="md-table"><tbody><tr><td>January</td><td id="md-fa-cell">جمع فروش</td></tr></tbody></table>
           <p id="repo-p">این پاراگراف جابه‌جا می‌شود و باید بعد از خاموش شدن تاگل به حالت اول برگردد.</p>
           <p id="detach-p">این پاراگراف از دام جدا می‌شود و پیش از بازگشت باید پاک شده باشد.</p>
           <pre><code>const total = 42;</code></pre>
@@ -137,7 +139,7 @@ const quote = body.querySelector('blockquote');
 check(quote?.getAttribute('dir') === 'rtl', 'Persian blockquote resolves RTL');
 check(computed(quote).direction === 'rtl' && computed(quote).textAlign === 'right', 'blockquote computes RTL/right');
 
-const table = body.querySelector('table');
+const table = document.getElementById('md-table');
 check(table !== null, 'fixture table is present');
 check(table?.getAttribute('dir') === null, 'extension leaves table direction to CSS (LTR), not a dir attribute');
 check(computed(table).direction === 'ltr', 'table computes LTR inside an RTL message');
@@ -203,6 +205,10 @@ const composerCases = [
   ['\u{1E900} hello world draft', 'rtl', 'supplementary-plane Adlam letter is strong RTL'],
   ['123 \u0633\u0644\u0627\u0645 \u062F\u0646\u06CC\u0627', 'rtl', 'digits are weak, Persian letter is first strong RTL'],
   ['\u05E9\u05DC\u05D5\u05DD hello world', 'rtl', 'Hebrew letters are strong RTL'],
+  ['\u061Chello world draft', 'rtl', 'ARABIC LETTER MARK is strong RTL (AL) despite not being a letter'],
+  ['\u05BEhello world draft', 'rtl', 'Hebrew maqaf is strong RTL (R) despite being punctuation'],
+  ['\u202Bhello world draft', 'ltr', 'RLE embedding control is not decisive; the Latin letter decides LTR'],
+  ['\u202A\u0633\u0644\u0627\u0645 \u062F\u0646\u06CC\u0627', 'rtl', 'LRE embedding control is not decisive; the Persian letter decides RTL'],
 ];
 for (const [value, dir, label] of composerCases) {
   composer.value = value;
@@ -274,6 +280,32 @@ stray.textContent = 'این پاراگراف بیرون از بدنهٔ پیام
 document.querySelector('#chat').appendChild(stray);
 await settle();
 check(stray.getAttribute('dir') === null, 'paragraph outside .msg-body inside #chat is not classified');
+
+// Bounded churn while RTL stays enabled: repeated Markdown-style
+// innerHTML replacements and a whole-row removal. Each discarded
+// generation must be released (its original dir restored) instead of
+// being retained by the ownership map, while live nodes keep theirs.
+const churnRow = document.createElement('div');
+churnRow.className = 'msg-row';
+const churnBody = document.createElement('div');
+churnBody.className = 'msg-body';
+churnRow.appendChild(churnBody);
+document.querySelector('.messages').appendChild(churnRow);
+let previousChurnP = null;
+for (let generation = 0; generation < 12; generation++) {
+  churnBody.innerHTML = '<p dir="auto">متن فارسی جایگزین‌شده در این نسل از بدنهٔ پیام است و باید طبقه‌بندی شود.</p>';
+  await settle();
+  const currentChurnP = churnBody.querySelector('p');
+  check(currentChurnP?.getAttribute('dir') === 'rtl', `churn generation ${generation} classified rtl`);
+  if (previousChurnP) {
+    check(previousChurnP.getAttribute('dir') === 'auto', `discarded churn generation ${generation - 1} released and restored`);
+  }
+  previousChurnP = currentChurnP;
+}
+churnRow.remove();
+await settle();
+check(previousChurnP?.getAttribute('dir') === 'auto', 'whole-row removal releases and restores the discarded generation');
+check(preAuto?.getAttribute('dir') === 'rtl', 'live retained node keeps its owned dir through churn');
 
 // Ownership setup while still active: a later external writer overwrites
 // one element, another is reparented out of its message body, and a third

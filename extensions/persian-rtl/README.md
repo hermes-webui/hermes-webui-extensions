@@ -61,7 +61,10 @@ standalone installer can point an instance at a locally licensed font.
   the composer, where `dir` follows the draft's first strong character.
   A `dir` attribute this extension changes is recorded with its original
   state and restored on toggle-off (see Disable above); values written
-  later by anything else are left alone.
+  later by anything else are left alone. Records are also released —
+  after restoring the original — when their node leaves the transcript
+  (removal or replacement), so discarded replacement generations are
+  not retained.
 - One debounced `MutationObserver` scoped to the chat root — childList
   (including text-node additions/removals) and characterData — so
   streaming replies are classified as they arrive, plus a class observer
