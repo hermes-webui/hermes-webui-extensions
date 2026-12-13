@@ -173,21 +173,40 @@
   unicode-bidi: isolate;
 }
 
-/* Code blocks, terminal output, diffs and math stay LTR even inside RTL text. */
+/* Protected output stays LTR even inside RTL text: code blocks, terminal
+   and tool output, diffs, math, CSV tables and skill file paths. The
+   !important declarations are load-bearing, not decoration: the per-block
+   [dir] rules above (and the table-cell rules) are more specific than a
+   plain descendant selector, so a protected descendant carrying a
+   pre-existing dir attribute would otherwise win over this protection.
+   The script also never classifies inside these containers. */
 .chat-content-rtl .msg-body pre,
 .chat-content-rtl .msg-body pre *,
+.chat-content-rtl .msg-body code,
+.chat-content-rtl .msg-body .hljs,
+.chat-content-rtl .msg-body .hljs *,
 .chat-content-rtl .msg-body .code-block,
 .chat-content-rtl .msg-body .code-block *,
 .chat-content-rtl .msg-body .diff-block,
 .chat-content-rtl .msg-body .diff-block *,
 .chat-content-rtl .msg-body .katex,
 .chat-content-rtl .msg-body .katex *,
+.chat-content-rtl .msg-body .katex-block,
+.chat-content-rtl .msg-body .katex-display,
+.chat-content-rtl .msg-body .katex-display *,
+.chat-content-rtl .msg-body .katex-html,
+.chat-content-rtl .msg-body .katex-inline,
+.chat-content-rtl .msg-body .csv-table-wrap,
+.chat-content-rtl .msg-body .csv-table-wrap *,
+.chat-content-rtl .msg-body .csv-table,
+.chat-content-rtl .msg-body .csv-table *,
+.chat-content-rtl .msg-body .skill-file-path,
 .chat-content-rtl .tool-call-group-body,
 .chat-content-rtl .tool-call-group-body *,
 .chat-content-rtl .tool-result,
 .chat-content-rtl .tool-result * {
-  direction: ltr;
-  text-align: left;
+  direction: ltr !important;
+  text-align: left !important;
   unicode-bidi: isolate;
 }
 

@@ -14,7 +14,8 @@
  *
  * Activation follows the built-in "Right-to-left chat layout" toggle: the
  * extension is inert while <html> lacks the .chat-content-rtl class, and
- * when the class goes away it removes every dir attribute it owns. The
+ * when the class goes away it restores the original dir attribute on every
+ * element it changed. The
  * class observer also catches the toggle being applied after this script
  * boots (the app applies saved settings asynchronously).
  */
@@ -22,30 +23,58 @@
   'use strict';
 
   const RTL_RE = /[\u0590-\u05FF\u0600-\u06FF\u0700-\u074F\u0750-\u077F\u08A0-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/g;
-  // Same ranges without /g for single-character tests (a global regex
-  // carries lastIndex between .test() calls).
-  const RTL_CHAR_RE = /[\u0590-\u05FF\u0600-\u06FF\u0700-\u074F\u0750-\u077F\u08A0-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
+  // Letters in right-to-left scripts, by Unicode Script property. Used only
+  // together with a letter test (see firstStrongDir), so digits and
+  // punctuation inside those blocks (e.g. U+06F1, U+060C) stay neutral.
+  const RTL_SCRIPT_RE = /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Samaritan}\p{Script=Mandaic}\p{Script=Adlam}\p{Script=Hanifi_Rohingya}\p{Script=Old_Hungarian}]/u;
   const LETTER_RE = /\p{L}/u;
   const LATIN_RE = /[A-Za-z]/g;
   const BLOCK_SELECTOR = 'p, li, ul, ol, h1, h2, h3, h4, h5, h6, blockquote, dt, dd, summary, td, th';
-  const SKIP_SELECTOR = 'pre, code, kbd, samp, tt, .code-block, .code-header, .katex, .katex-display, .diff-block, .tool-call-group-body, .tool-result, .terminal-container, .xterm';
+  const SKIP_SELECTOR = 'pre, code, kbd, samp, tt, .code-block, .code-header, .katex, .katex-display, .diff-block, .tool-call-group-body, .tool-result, .terminal-container, .xterm, .csv-table, .csv-table-wrap, .skill-file-path';
   const COMPOSER_SELECTOR = 'textarea#msg, .composer-box textarea';
 
   let active = false;
 
-  // dir attributes this extension set, so the RTL-off path can restore
-  // exactly those and leave attributes written by anything else alone.
-  const ownedDir = new WeakMap();
+  // Changes this extension made to dir attributes, keyed by element with
+  // the value it wrote and the pre-existing attribute state to restore.
+  // An entry is recorded only when the extension actually changes the
+  // attribute — an element whose existing dir already matches the
+  // classification is never marked owned. Restoration iterates this map
+  // rather than querying the DOM, so nodes moved out of .msg-body or
+  // detached and reinserted while inactive are still restored. Entries
+  // are dropped on toggle-off.
+  const ownedDir = new Map();
 
   function setOwnedDir(el, dir) {
-    ownedDir.set(el, dir);
-    if (el.getAttribute('dir') !== dir) el.setAttribute('dir', dir);
+    const current = el.getAttribute('dir');
+    if (current === dir) return;
+    const entry = ownedDir.get(el);
+    if (entry) {
+      entry.written = dir;
+    } else {
+      ownedDir.set(el, {
+        written: dir,
+        originalPresent: el.hasAttribute('dir'),
+        originalValue: current,
+      });
+    }
+    el.setAttribute('dir', dir);
+  }
+
+  // Undo one element's owned change, if the attribute still holds the
+  // value this extension wrote. A later value written by someone else is
+  // preserved as-is.
+  function clearOwnedDir(el) {
+    const entry = ownedDir.get(el);
+    if (!entry) return;
+    ownedDir.delete(el);
+    if (el.getAttribute('dir') !== entry.written) return;
+    if (entry.originalPresent) el.setAttribute('dir', entry.originalValue);
+    else el.removeAttribute('dir');
   }
 
   function clearOwnedDirs() {
-    document.querySelectorAll('.msg-body[dir], .msg-body [dir], textarea[dir]').forEach((el) => {
-      if (ownedDir.get(el) === el.getAttribute('dir')) el.removeAttribute('dir');
-    });
+    Array.from(ownedDir.keys()).forEach(clearOwnedDir);
   }
 
   function rtlActive() {
@@ -87,7 +116,12 @@
     if (!el.closest('.msg-body')) return;
     if (el.closest(SKIP_SELECTOR)) return;
     const text = visibleText(el);
-    if (!text.trim()) return;
+    if (!text.trim()) {
+      // Text was removed from this block; restore its original dir
+      // instead of leaving a stale owned value behind.
+      clearOwnedDir(el);
+      return;
+    }
     setOwnedDir(el, directionFor(text));
   }
 
@@ -95,18 +129,27 @@
     if (!body || body.nodeType !== 1 || !body.matches('.msg-body')) return;
     body.querySelectorAll(BLOCK_SELECTOR).forEach(applyDir);
     const text = visibleText(body);
-    if (!text.trim()) return;
+    if (!text.trim()) {
+      clearOwnedDir(body);
+      return;
+    }
     setOwnedDir(body, directionFor(text));
   }
 
   // ---- Composer -----------------------------------------------------------
   // dir="auto" alone loses to Core's `.chat-content-rtl textarea#msg` rule,
-  // so classify the draft ourselves: dir follows the first strong
-  // character, exactly what dir="auto" would compute without the override.
+  // so classify the draft ourselves following the native first-strong
+  // contract: directional marks (U+200E/U+200F, U+202A-U+202E, U+2066-U+2069)
+  // are strong, letters of right-to-left scripts are strong RTL, other
+  // letters are strong LTR, and digits, punctuation and other weak/neutral
+  // characters are skipped. Membership in an Arabic range alone is not
+  // enough — U+06F1 (digit) and U+060C (comma) are weak/neutral.
   function firstStrongDir(text) {
     for (const ch of String(text || '')) {
-      if (RTL_CHAR_RE.test(ch)) return 'rtl';
-      if (LETTER_RE.test(ch)) return 'ltr';
+      if (ch === '\u200F' || ch === '\u202B' || ch === '\u202E' || ch === '\u2067') return 'rtl';
+      if (ch === '\u200E' || ch === '\u202A' || ch === '\u202D' || ch === '\u2066') return 'ltr';
+      if (!LETTER_RE.test(ch)) continue;
+      return RTL_SCRIPT_RE.test(ch) ? 'rtl' : 'ltr';
     }
     return null;
   }
@@ -245,6 +288,7 @@
       if (target && target.matches && target.matches(COMPOSER_SELECTOR)) updateComposerDir(target);
     };
     document.addEventListener('input', onComposerEvent);
+    document.addEventListener('change', onComposerEvent);
     document.addEventListener('focusin', onComposerEvent);
   }
 

@@ -34,12 +34,15 @@ https://github.com/mortezabahmani/hermes-webui-persian-rtl
 
 ## Disable and uninstall
 
-- **Disable:** toggle the extension off under Settings → Extensions, or
-  turn off the built-in RTL chat toggle. Either stops the RTL styling.
-  The extension follows the toggle: every CSS rule is scoped under it, and
-  the script watches the toggle class — turning it off removes the `dir`
-  attributes this extension set on chat blocks and the composer, and
-  turning it back on classifies them again. No reload needed either way.
+- **Disable:** turn off the built-in RTL chat toggle. That is immediate
+  and needs no reload: every CSS rule is scoped under the toggle class,
+  and the script watches it — turning it off restores the original `dir`
+  attribute state on chat blocks and the composer, and turning it back
+  on classifies them again. Toggling the extension itself off under
+  Settings → Extensions stops it from loading on the next page load;
+  hard-reload once after using that switch (an already-loaded script
+  cannot unload itself, it only stays inert while the built-in toggle
+  is off).
 - **Uninstall:** use the extension's Uninstall action under
   Settings → Extensions. That removes the installed files and the
   registration; hard-reload once afterwards.
@@ -56,8 +59,9 @@ standalone installer can point an instance at a locally licensed font.
 - Reads text content of `.msg-body` blocks and sets `dir` attributes on
   chat blocks inside a `.msg-body` (never elsewhere in the shell) and on
   the composer, where `dir` follows the draft's first strong character.
-  Only `dir` attributes written by this extension itself are ever removed
-  again (see Disable above).
+  A `dir` attribute this extension changes is recorded with its original
+  state and restored on toggle-off (see Disable above); values written
+  later by anything else are left alone.
 - One debounced `MutationObserver` scoped to the chat root — childList
   (including text-node additions/removals) and characterData — so
   streaming replies are classified as they arrive, plus a class observer
@@ -89,6 +93,10 @@ No WebUI API reads or writes, no navigation hooks, no storage keys.
   panels) is a separate, larger change and is not attempted here.
 - Wide Markdown tables keep LTR column order by design; on very narrow
   screens their headers wrap instead of scrolling the page.
+- The composer follows the draft's first strong character on `input`,
+  `change` and focus. A draft restored purely by assigning `.value` with
+  no subsequent event or focus keeps the previous direction until the
+  next interaction.
 
 ## Compatibility and verification
 
@@ -104,8 +112,14 @@ No WebUI API reads or writes, no navigation hooks, no storage keys.
   extension's stylesheet and asserts computed `direction`/`text-align`
   for both mixed-language polarities (English block in an RTL body and
   Persian block in an LTR body), composer first-strong direction in both
-  directions, text-node streaming updates, the toggle-off cleanup and
-  re-enable path, and negative cases outside `.msg-body`. List and
+  directions, text-node streaming updates (append, `appendData`,
+  replacement, removal including removal to empty), the toggle-off
+  restoration and re-enable path (preset matching/overwritten values,
+  later external writers, reparented and detached nodes), protected
+  output (code-block and CSV descendants carrying a preset `dir`),
+  first-strong edge cases (digit/punctuation prefixes, directional
+  marks, supplementary-plane letters), and negative cases outside
+  `.msg-body`. List and
   blockquote geometry uses logical properties; jsdom has no layout
   engine for those, so they are asserted as stylesheet contract there.
 

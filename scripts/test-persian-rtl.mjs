@@ -28,6 +28,9 @@ check(css.includes('border-inline-start:') && css.includes('padding-inline-start
 check(css.includes('.msg-body table') && css.includes('direction: ltr'), 'CSS keeps Markdown tables LTR in RTL chat');
 check(css.includes("table td[dir='rtl']"), 'CSS aligns RTL table cells by their own dir');
 check(css.includes("textarea#msg[dir='ltr']"), 'CSS outranks the Core composer rule via the dir attribute');
+check(css.includes('direction: ltr !important'), 'protected-output rules outrank per-block [dir] rules');
+check(css.includes('.csv-table') && css.includes('.skill-file-path'), 'CSS protection covers CSV tables and skill file paths');
+check(source.includes('.csv-table'), 'script excludes CSV tables from classification');
 
 // Minimal stand-ins for the Core rules the extension has to cooperate with
 // (static/style.css `.chat-content-rtl` block and the base physical rules),
@@ -43,6 +46,9 @@ const coreCss = `
 .msg-body blockquote { border-left: 3px solid blue; padding-left: 14px; }
 .chat-content-rtl .msg-body table { direction: ltr; text-align: left; unicode-bidi: isolate; }
 .chat-content-rtl .msg-body table th { direction: ltr; text-align: left; }
+.chat-content-rtl .msg-body pre, .chat-content-rtl .msg-body code, .chat-content-rtl .msg-body .code-block *, .chat-content-rtl .msg-body pre * { direction: ltr; text-align: left; unicode-bidi: isolate; }
+.chat-content-rtl .msg-body .katex, .chat-content-rtl .msg-body .diff-block *, .chat-content-rtl .msg-body .csv-table-wrap, .chat-content-rtl .msg-body .csv-table, .chat-content-rtl .msg-body .csv-table * { direction: ltr; text-align: left; unicode-bidi: isolate; }
+.chat-content-rtl .tool-call-group-body, .chat-content-rtl .tool-result * { direction: ltr; text-align: left; unicode-bidi: isolate; }
 `;
 // jsdom's CSS parser does not need the @font-face block, and dropping it
 // keeps the injected sheet to the cascade rules under test.
@@ -69,7 +75,11 @@ const dom = new JSDOM(`<!doctype html>
             <li>February: این ماه با رشد همراه بود.</li>
           </ul>
           <blockquote>نکته: اعداد جدول بر اساس دلار محاسبه شده‌اند.</blockquote>
-          <table><tbody><tr><td>January</td><td>جمع فروش</td></tr></tbody></table>
+          <div class="code-block"><p dir="rtl" id="protected-p">Protected paragraph with a preset direction attribute inside a code block.</p></div>
+          <table class="csv-table"><tbody><tr><td id="csv-fa">جمع فروش</td><td dir="rtl" id="csv-pre">بودجهٔ ماه</td><td>January</td></tr></tbody></table>
+          <table><tbody><tr><td>January</td><td id="md-fa-cell">جمع فروش</td></tr></tbody></table>
+          <p id="repo-p">این پاراگراف جابه‌جا می‌شود و باید بعد از خاموش شدن تاگل به حالت اول برگردد.</p>
+          <p id="detach-p">این پاراگراف از دام جدا می‌شود و پیش از بازگشت باید پاک شده باشد.</p>
           <pre><code>const total = 42;</code></pre>
         </div>
       </div>
@@ -78,6 +88,9 @@ const dom = new JSDOM(`<!doctype html>
           <p>This quarterly operations review summarizes delivery performance across all active projects and lists the open risks for the next planning cycle in detail.</p>
           <p>گزارش این هفته آماده است و همه اعداد آن بررسی شده‌اند.</p>
           <p>Another English paragraph follows with notes on staffing, budgets, timelines, and the remaining questions for the team to resolve together.</p>
+          <p dir="ltr" id="pre-ltr">This English paragraph arrived with a preset left-to-right direction attribute from the renderer and plenty of plain Latin words inside it.</p>
+          <p dir="auto" id="pre-auto">گزارش فارسی با جهت خودکار از قبل آمده است.</p>
+          <p id="ext-p">Another plain English paragraph used for the external writer case in this fixture with enough Latin words to stay left to right here.</p>
         </div>
       </div>
     </div>
@@ -128,12 +141,39 @@ const table = body.querySelector('table');
 check(table !== null, 'fixture table is present');
 check(table?.getAttribute('dir') === null, 'extension leaves table direction to CSS (LTR), not a dir attribute');
 check(computed(table).direction === 'ltr', 'table computes LTR inside an RTL message');
-const persianCell = [...body.querySelectorAll('td')][1];
+const persianCell = document.getElementById('md-fa-cell');
 check(persianCell?.getAttribute('dir') === 'rtl', 'Persian table cell resolves RTL');
 check(computed(persianCell).textAlign === 'right', 'Persian table cell computes right-aligned inside the LTR table');
 
 const code = body.querySelector('pre code');
 check(code !== null && code.getAttribute('dir') === null && code.closest('pre')?.getAttribute('dir') === null, 'code blocks are not given a direction');
+
+// Protected output: a pre-existing dir attribute inside a code block keeps
+// its authored attribute but computes LTR through the protection rules.
+const protectedP = document.getElementById('protected-p');
+check(protectedP?.getAttribute('dir') === 'rtl', 'protected paragraph keeps its authored attribute');
+check(computed(protectedP).direction === 'ltr' && computed(protectedP).textAlign === 'left',
+  'protected paragraph computes LTR/left despite its dir=rtl attribute');
+
+// CSV tables are never classified, and a preset dir on a CSV cell still
+// computes LTR through the protection rules.
+const csvFa = document.getElementById('csv-fa');
+check(csvFa?.getAttribute('dir') === null, 'Persian CSV cell is not classified');
+check(computed(csvFa).direction === 'ltr' && computed(csvFa).textAlign === 'left', 'CSV cell computes LTR/left');
+const csvPre = document.getElementById('csv-pre');
+check(computed(csvPre).direction === 'ltr' && computed(csvPre).textAlign === 'left',
+  'CSV cell with a preset dir=rtl still computes LTR/left');
+
+// Pre-existing attributes at boot: matching values and overwritten values.
+const preLtr = document.getElementById('pre-ltr');
+const preAuto = document.getElementById('pre-auto');
+const extP = document.getElementById('ext-p');
+const repoP = document.getElementById('repo-p');
+const detachP = document.getElementById('detach-p');
+check(preLtr?.getAttribute('dir') === 'ltr', 'preset dir=ltr English paragraph stays ltr');
+check(preAuto?.getAttribute('dir') === 'rtl', 'preset dir=auto Persian paragraph is overwritten to rtl');
+check(extP?.getAttribute('dir') === 'ltr', 'plain paragraph with no preset dir is classified ltr');
+check(repoP?.getAttribute('dir') === 'rtl' && detachP?.getAttribute('dir') === 'rtl', 'reparent/detach fixture paragraphs classify rtl');
 
 // Chat-only boundary: blocks outside every .msg-body keep their attributes.
 const outsideHeading = document.querySelector('.settings-panel h2');
@@ -151,6 +191,25 @@ composer.dispatchEvent(new window.Event('input', { bubbles: true }));
 check(composer?.getAttribute('dir') === 'rtl', 'Persian composer draft resolves RTL on input');
 check(computed(composer).direction === 'rtl' && computed(composer).textAlign === 'right',
   'composer computes RTL/right for a Persian-first draft');
+
+// Native first-strong contract: weak/neutral prefixes (digits, punctuation)
+// are skipped, directional marks are strong, and supplementary-plane
+// RTL-script letters count as strong RTL.
+const composerCases = [
+  ['\u06F1 hello world draft', 'ltr', 'Persian digit prefix is weak, Latin first strong wins LTR'],
+  ['\u060C hello world draft', 'ltr', 'Arabic comma prefix is neutral, Latin first strong wins LTR'],
+  ['\u200Fhello world draft', 'rtl', 'RIGHT-TO-LEFT MARK is strong RTL'],
+  ['\u200E\u0633\u0644\u0627\u0645 \u062F\u0646\u06CC\u0627', 'ltr', 'LEFT-TO-RIGHT MARK is strong LTR before Arabic-script letters'],
+  ['\u{1E900} hello world draft', 'rtl', 'supplementary-plane Adlam letter is strong RTL'],
+  ['123 \u0633\u0644\u0627\u0645 \u062F\u0646\u06CC\u0627', 'rtl', 'digits are weak, Persian letter is first strong RTL'],
+  ['\u05E9\u05DC\u05D5\u05DD hello world', 'rtl', 'Hebrew letters are strong RTL'],
+];
+for (const [value, dir, label] of composerCases) {
+  composer.value = value;
+  composer.dispatchEvent(new window.Event('input', { bubbles: true }));
+  check(composer.getAttribute('dir') === dir, label);
+  check(computed(composer).direction === dir, `${label} (computed)`);
+}
 
 // Streaming via text-node mutations on an existing paragraph (the Core
 // non-fade writer appends text nodes). Appending substantial Persian text
@@ -178,6 +237,30 @@ mixed.removeChild(persianTail);
 await settle();
 check(mixed?.getAttribute('dir') === 'ltr', 'removing the Persian text node reclassifies the paragraph LTR');
 
+// Explicit text-node replacement (replaceChild) reclassifies too.
+const replaceP = document.createElement('p');
+replaceP.textContent = 'Plain English replacement source paragraph for the whole team today.';
+englishBody.appendChild(replaceP);
+await settle();
+check(replaceP?.getAttribute('dir') === 'ltr', 'replacement source paragraph starts ltr');
+replaceP.replaceChild(
+  document.createTextNode('و این جایگزینی فارسی است که باید جهت پاراگراف را عوض کند.'),
+  replaceP.firstChild,
+);
+await settle();
+check(replaceP?.getAttribute('dir') === 'rtl', 'replaceChild with a Persian text node reclassifies rtl');
+
+// Removing the only text node leaves no stale owned direction behind.
+const emptyP = document.createElement('p');
+const onlyNode = document.createTextNode('متن فارسی تنها متن این پاراگراف است.');
+emptyP.appendChild(onlyNode);
+body.appendChild(emptyP);
+await settle();
+check(emptyP?.getAttribute('dir') === 'rtl', 'single-node Persian paragraph resolves rtl');
+emptyP.removeChild(onlyNode);
+await settle();
+check(emptyP?.getAttribute('dir') === null, 'removing all text restores the original absent dir');
+
 // Whole-element insertion (the original streaming case) still works.
 const late = document.createElement('p');
 late.textContent = 'پیام تازه که بعد از بارگذاری صفحه رسیده است.';
@@ -192,21 +275,37 @@ document.querySelector('#chat').appendChild(stray);
 await settle();
 check(stray.getAttribute('dir') === null, 'paragraph outside .msg-body inside #chat is not classified');
 
-// Built-in toggle off: the extension restores every dir attribute it owns,
-// styles stop applying (scoped CSS), and it stays inert until re-enabled.
+// Ownership setup while still active: a later external writer overwrites
+// one element, another is reparented out of its message body, and a third
+// is detached from the document entirely.
+extP.setAttribute('dir', 'rtl');
+document.querySelector('.settings-panel').appendChild(repoP);
+detachP.remove();
+await settle();
+
+// Built-in toggle off: the extension restores the original attribute state
+// of every element it changed, styles stop applying (scoped CSS), and it
+// stays inert until re-enabled.
 document.documentElement.classList.remove('chat-content-rtl');
 await settle();
 check(body?.getAttribute('dir') === null, 'toggle off removes the body dir the extension set');
 check(paragraphs[0]?.getAttribute('dir') === null, 'toggle off removes block dir attributes');
 check(list?.getAttribute('dir') === null && quote?.getAttribute('dir') === null, 'toggle off removes list and quote dir attributes');
 check(composer?.getAttribute('dir') === null, 'toggle off removes the composer dir attribute');
+check(preLtr?.getAttribute('dir') === 'ltr', 'pre-existing matching dir is retained, not deleted');
+check(preAuto?.getAttribute('dir') === 'auto', 'overwritten dir=auto is restored on toggle off');
+check(extP?.getAttribute('dir') === 'rtl', 'later external dir value is preserved on toggle off');
+check(repoP?.getAttribute('dir') === null, 'node moved out of .msg-body is restored on toggle off');
+check(detachP?.getAttribute('dir') === null, 'detached node is restored while detached');
 const whileOff = document.createElement('p');
 whileOff.textContent = 'پیام فارسی در حالت خاموش نباید جهت بگیرد.';
 body.appendChild(whileOff);
+body.appendChild(detachP);
 composer.value = 'متن فارسی در حالت خاموش';
 composer.dispatchEvent(new window.Event('input', { bubbles: true }));
 await settle();
 check(whileOff.getAttribute('dir') === null, 'extension stays inert while the toggle is off');
+check(detachP?.getAttribute('dir') === null, 'detached-then-reinserted node stays restored while inactive');
 check(composer?.getAttribute('dir') === null, 'composer is not classified while the toggle is off');
 
 // Toggle back on: everything is classified again, composer included.
@@ -215,6 +314,9 @@ await settle();
 check(body?.getAttribute('dir') === 'rtl', 'toggle back on reclassifies the message body');
 check(paragraphs[0]?.getAttribute('dir') === 'rtl', 'toggle back on reclassifies blocks');
 check(composer?.getAttribute('dir') === 'rtl', 'toggle back on classifies the Persian composer draft');
+check(preAuto?.getAttribute('dir') === 'rtl', 'toggle back on overwrites the restored dir=auto again');
+check(detachP?.getAttribute('dir') === 'rtl', 'toggle back on reclassifies the reinserted node');
+check(repoP?.getAttribute('dir') === null, 'node reparented outside .msg-body is not reclassified on toggle-on');
 check(outsideHeading?.getAttribute('dir') === null, 'outside-chat heading still untouched after re-enable');
 
 console.log(`persian-rtl: ${checks} checks passed`);
