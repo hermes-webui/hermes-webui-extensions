@@ -41,7 +41,9 @@ def settled_scroll(page, budget_ms=5000, banner=None, shorter_than=None, taller_
 
     settled is True only when one reading meets every condition below and is
     unchanged on the next animation frame. When the budget runs out first,
-    settled is False and the result is a final reading for the evidence.
+    settled is False and the result is the last successful reading (no tiles
+    if none succeeded). If taking a reading throws, the evaluation rejects at
+    once, so page.evaluate raises instead of waiting for the budget.
       always        the latest-exchange predicate (at_latest)
       banner        Core's update banner shown (True) or not shown (False)
       shorter_than  an earlier reading: same viewport, every card body shorter
@@ -49,7 +51,7 @@ def settled_scroll(page, budget_ms=5000, banner=None, shorter_than=None, taller_
       taller_than   an earlier reading: same viewport, every card body taller
       heights       every card body exactly these heights, same viewport
     """
-    return page.evaluate('''([budget,banner,shorter,taller,heights])=>new Promise(resolve=>{
+    return page.evaluate('''([budget,banner,shorter,taller,heights])=>new Promise((resolve,reject)=>{
         const read=()=>{const b=document.getElementById("updateBanner");return {view:[innerWidth,innerHeight],
             banner:!!b&&b.classList.contains("visible")&&getComputedStyle(b).display!=="none",
             tiles:chatTilingState.tiles.filter(t=>t.sid).map(t=>{const e=t.el.querySelector(".ext-tile-body");return {top:e.scrollTop,max:e.scrollHeight-e.clientHeight,height:e.clientHeight}})}};
@@ -59,11 +61,14 @@ def settled_scroll(page, budget_ms=5000, banner=None, shorter_than=None, taller_
             &&(!shorter||same(s,shorter)&&s.tiles.every((x,i)=>x.height<shorter.tiles[i].height&&x.top>shorter.tiles[i].max+2))
             &&(!taller||same(s,taller)&&s.tiles.every((x,i)=>x.height>taller.tiles[i].height))
             &&(!heights||same(s,heights)&&s.tiles.every((x,i)=>x.height===heights.tiles[i].height));
-        let previous=null,done=false;
-        const finish=(settled,s)=>{if(done)return;done=true;clearTimeout(timer);resolve({settled,...s})};
-        const timer=setTimeout(()=>finish(false,read()),budget);
-        const frame=()=>{if(done)return;const s=read(),key=JSON.stringify(s),good=ok(s);
-            if(good&&key===previous)return finish(true,s);
+        let previous=null,last=null,done=false;
+        const finish=settled=>{if(done)return;done=true;clearTimeout(timer);resolve({settled,...(last||{view:null,banner:null,tiles:[]})})};
+        const fail=e=>{if(done)return;done=true;clearTimeout(timer);reject(new Error("settled_scroll sampling failed: "+(e&&e.message||e)))};
+        const timer=setTimeout(()=>finish(false),budget);
+        const frame=()=>{if(done)return;let s,good;
+            try{s=read();good=ok(s)}catch(e){return fail(e)}
+            last=s;const key=JSON.stringify(s);
+            if(good&&key===previous)return finish(true);
             previous=good?key:null;requestAnimationFrame(frame)};
         requestAnimationFrame(frame)})''',[budget_ms,banner,shorter_than,taller_than,heights])
 
@@ -328,6 +333,17 @@ try:
         r=page.evaluate('()=>({calls:normalCalls,visible:chatTilingState.visible,draft:document.getElementById("msg").value,inputs:document.querySelectorAll("#msg").length,inert:document.getElementById("composerWrap").hasAttribute("inert")})')
         check('keyboard open hands off once to real ordinary Core chat',r['calls']==[[sids[1]]] and not r['visible'] and r['draft']=='B-original' and r['inputs']==1 and not r['inert'],r)
         check('B original server draft unaffected by comparison/handoff',persisted(sids[1])==baseline[sids[1]])
+        # Control: a card that has lost its scroll body must fail the reading at
+        # once (page.evaluate raises), not hang until the budget or the job timeout.
+        page.evaluate('()=>{const b=chatTilingState.tiles.find(t=>t.sid).el.querySelector(".ext-tile-body");window.testDetachedBody=[b,b.parentNode,b.nextSibling];b.remove()}')
+        started=time.monotonic()
+        try:
+            settled_scroll(page);sampling_error=''
+        except Exception as exc:
+            sampling_error=str(exc)
+        took=round(time.monotonic()-started,2)
+        page.evaluate('()=>{const [b,parent,next]=window.testDetachedBody;parent.insertBefore(b,next);delete window.testDetachedBody}')
+        check('control: a card without its scroll body fails the reading promptly','settled_scroll sampling failed' in sampling_error and took<2,{'error':sampling_error[:200],'seconds':took})
         healthy(page,errors,events)
         ctx.close()
         # Native message/metadata failures are exercised without extension
