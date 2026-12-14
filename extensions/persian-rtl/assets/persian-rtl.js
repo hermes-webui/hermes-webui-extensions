@@ -28,6 +28,12 @@
   // punctuation inside those blocks (e.g. U+06F1, U+060C) stay neutral.
   const RTL_SCRIPT_RE = /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Samaritan}\p{Script=Mandaic}\p{Script=Adlam}\p{Script=Hanifi_Rohingya}\p{Script=Old_Hungarian}]/u;
   const LETTER_RE = /\p{L}/u;
+  const LETTER_NUMBER_RE = /\p{Nl}/u;
+  // Strong LTR characters that are not letters: letter numbers (Roman
+  // numerals, bidi class L) and circled Latin letters (bidi class L), plus
+  // the supplementary squared/circled Latin letters used as a candidate
+  // signal in firstStrongDir.
+  const STRONG_NONLETTER_RE = /[\p{Nl}\u24B6-\u24E9\u{1F130}-\u{1F149}\u{1F150}-\u{1F159}\u{1F170}-\u{1F189}]/u;
   const LATIN_RE = /[A-Za-z]/g;
   const BLOCK_SELECTOR = 'p, li, ul, ol, h1, h2, h3, h4, h5, h6, blockquote, dt, dd, summary, td, th';
   const SKIP_SELECTOR = 'pre, code, kbd, samp, tt, .code-block, .code-header, .katex, .katex-display, .diff-block, .tool-call-group-body, .tool-result, .terminal-container, .xterm, .csv-table, .csv-table-wrap, .skill-file-path';
@@ -157,10 +163,13 @@
   // dir="auto" alone loses to Core's `.chat-content-rtl textarea#msg` rule,
   // so classify the draft ourselves following the native first-strong
   // contract. Where the engine demonstrably computes dir="auto" direction
-  // (verified once on a reusable probe textarea), ask it directly — that
-  // is parity by construction, covering strong non-letters (U+061C ALM,
-  // U+05BE maqaf), embedding controls (not decisive), and supplementary
-  // scripts alike. Where it does not (jsdom, older engines), fall back to
+  // (verified once on a reusable probe textarea), ask it directly for
+  // drafts containing a decisive character — that avoids a hand-maintained
+  // range list, covering strong non-letters (U+061C ALM, U+05BE maqaf),
+  // embedding controls (not decisive), and supplementary scripts alike.
+  // Weak-only drafts keep the caller's default instead of an inherited
+  // native value. Where the probe does not work (jsdom, older engines),
+  // fall back to
   // a bidi-direction classifier: strong marks are decisive, letters of
   // right-to-left scripts are strong RTL and other letters strong LTR,
   // and embedding controls, digits and punctuation are skipped.
@@ -206,6 +215,9 @@
       // deliberately not decisive here.
       if (ch === '\u061C' || ch === '\u200F' || ch === '\u05BE') return 'rtl';
       if (ch === '\u200E') return 'ltr';
+      // Letter numbers and circled Latin letters are strong LTR despite
+      // not being Unicode letters.
+      if (LETTER_NUMBER_RE.test(ch) || (ch >= '\u24B6' && ch <= '\u24E9')) return 'ltr';
       if (!LETTER_RE.test(ch)) continue;
       return RTL_SCRIPT_RE.test(ch) ? 'rtl' : 'ltr';
     }
@@ -216,12 +228,14 @@
     const value = String(text || '');
     if (!value) return null;
     const fallback = fallbackFirstStrongDir(value);
-    const native = nativeFirstStrongDir(value);
-    // Weak-only drafts (digits/punctuation/controls with no strong
-    // character) return null so the caller applies its active-mode
-    // default, matching the previous behavior for empty drafts.
-    if (fallback === null) return null;
-    return native || fallback;
+    if (fallback) return nativeFirstStrongDir(value) || fallback;
+    // The approximate classifier found nothing decisive. Accept the
+    // native result only when the draft contains a character that can be
+    // strong without being a letter (see STRONG_NONLETTER_RE); truly
+    // weak-only drafts (digits, punctuation, controls) return null so
+    // the caller applies its active-mode default, as for empty drafts.
+    if (STRONG_NONLETTER_RE.test(value)) return nativeFirstStrongDir(value);
+    return null;
   }
 
   function updateComposerDir(el) {

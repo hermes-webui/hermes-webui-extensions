@@ -215,6 +215,29 @@ for (const [value, dir, label] of composerCases) {
   composer.dispatchEvent(new window.Event('input', { bubbles: true }));
   check(composer.getAttribute('dir') === dir, label);
   check(computed(composer).direction === dir, `${label} (computed)`);
+  check(computed(composer).textAlign === (dir === 'rtl' ? 'right' : 'left'), `${label} (alignment)`);
+}
+
+// Strong non-letters a letter-only classifier would miss: Roman numerals
+// (letter numbers, bidi L) and circled Latin letters (bidi L) are strong
+// LTR even as the only characters in the draft.
+for (const [value, label] of [
+  ['\u2160', 'Roman numeral I alone is strong LTR'],
+  ['\u2163', 'Roman numeral IV alone is strong LTR'],
+  ['\u24B6', 'circled Latin capital A alone is strong LTR'],
+]) {
+  composer.value = value;
+  composer.dispatchEvent(new window.Event('input', { bubbles: true }));
+  check(composer.getAttribute('dir') === 'ltr', label);
+  check(computed(composer).direction === 'ltr', `${label} (computed)`);
+  check(computed(composer).textAlign === 'left', `${label} (alignment)`);
+}
+
+// Truly weak-only drafts keep the intentional active-mode RTL default.
+for (const value of ['12345', '!!!']) {
+  composer.value = value;
+  composer.dispatchEvent(new window.Event('input', { bubbles: true }));
+  check(composer.getAttribute('dir') === 'rtl', `weak-only draft ${JSON.stringify(value)} keeps the active RTL default`);
 }
 
 // Streaming via text-node mutations on an existing paragraph (the Core
