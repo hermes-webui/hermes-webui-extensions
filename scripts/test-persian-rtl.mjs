@@ -225,6 +225,9 @@ for (const [value, label] of [
   ['\u2160', 'Roman numeral I alone is strong LTR'],
   ['\u2163', 'Roman numeral IV alone is strong LTR'],
   ['\u24B6', 'circled Latin capital A alone is strong LTR'],
+  ['\u{1F150}', 'negative circled Latin capital A alone is strong LTR'],
+  ['\u{1F169}', 'negative circled Latin capital Z alone is strong LTR (full A–Z range)'],
+  ['\u{1F170}', 'negative squared Latin capital A alone is strong LTR'],
 ]) {
   composer.value = value;
   composer.dispatchEvent(new window.Event('input', { bubbles: true }));

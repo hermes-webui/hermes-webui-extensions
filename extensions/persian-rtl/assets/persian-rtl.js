@@ -28,12 +28,11 @@
   // punctuation inside those blocks (e.g. U+06F1, U+060C) stay neutral.
   const RTL_SCRIPT_RE = /[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}\p{Script=Samaritan}\p{Script=Mandaic}\p{Script=Adlam}\p{Script=Hanifi_Rohingya}\p{Script=Old_Hungarian}]/u;
   const LETTER_RE = /\p{L}/u;
-  const LETTER_NUMBER_RE = /\p{Nl}/u;
   // Strong LTR characters that are not letters: letter numbers (Roman
-  // numerals, bidi class L) and circled Latin letters (bidi class L), plus
-  // the supplementary squared/circled Latin letters used as a candidate
-  // signal in firstStrongDir.
-  const STRONG_NONLETTER_RE = /[\p{Nl}\u24B6-\u24E9\u{1F130}-\u{1F149}\u{1F150}-\u{1F159}\u{1F170}-\u{1F189}]/u;
+  // numerals, bidi class L) and circled/squared Latin letters (bidi class
+  // L), each full A–Z range. Used both by the fallback classifier and as
+  // the candidate signal that lets firstStrongDir trust the native probe.
+  const STRONG_NONLETTER_RE = /[\p{Nl}\u24B6-\u24E9\u{1F130}-\u{1F149}\u{1F150}-\u{1F169}\u{1F170}-\u{1F189}]/u;
   const LATIN_RE = /[A-Za-z]/g;
   const BLOCK_SELECTOR = 'p, li, ul, ol, h1, h2, h3, h4, h5, h6, blockquote, dt, dd, summary, td, th';
   const SKIP_SELECTOR = 'pre, code, kbd, samp, tt, .code-block, .code-header, .katex, .katex-display, .diff-block, .tool-call-group-body, .tool-result, .terminal-container, .xterm, .csv-table, .csv-table-wrap, .skill-file-path';
@@ -215,9 +214,9 @@
       // deliberately not decisive here.
       if (ch === '\u061C' || ch === '\u200F' || ch === '\u05BE') return 'rtl';
       if (ch === '\u200E') return 'ltr';
-      // Letter numbers and circled Latin letters are strong LTR despite
-      // not being Unicode letters.
-      if (LETTER_NUMBER_RE.test(ch) || (ch >= '\u24B6' && ch <= '\u24E9')) return 'ltr';
+      // Letter numbers and circled/squared Latin letters are strong LTR
+      // despite not being Unicode letters.
+      if (STRONG_NONLETTER_RE.test(ch)) return 'ltr';
       if (!LETTER_RE.test(ch)) continue;
       return RTL_SCRIPT_RE.test(ch) ? 'rtl' : 'ltr';
     }
