@@ -69,6 +69,7 @@ const dom = new JSDOM(`<!doctype html>
       <div class="msg-row">
         <div class="msg-body">
           <p>API ما هر ماه گزارش فروش را می‌سازد و برای تیم ارسال می‌کند.</p>
+          <h2 id="digit-heading">۳. Time Series — «No Matching Data»</h2>
           <p>This paragraph is plain English prose about monthly reports.</p>
           <ul>
             <li>January: مجموع فروش در این ماه ثبت شد.
@@ -88,6 +89,8 @@ const dom = new JSDOM(`<!doctype html>
       <div class="msg-row">
         <div class="msg-body">
           <p>This quarterly operations review summarizes delivery performance across all active projects and lists the open risks for the next planning cycle in detail.</p>
+          <h2 id="en-heading">Quarterly Operations Review</h2>
+          <h3 id="en-digit-heading">3. Persian ۳ note</h3>
           <p>گزارش این هفته آماده است و همه اعداد آن بررسی شده‌اند.</p>
           <p>Another English paragraph follows with notes on staffing, budgets, timelines, and the remaining questions for the team to resolve together.</p>
           <p dir="ltr" id="pre-ltr">This English paragraph arrived with a preset left-to-right direction attribute from the renderer and plenty of plain Latin words inside it.</p>
@@ -127,6 +130,17 @@ const persianInEnglish = englishBody.querySelectorAll('p')[1];
 check(persianInEnglish?.getAttribute('dir') === 'rtl', 'Persian paragraph in an English body resolves RTL');
 check(computed(persianInEnglish).direction === 'rtl' && computed(persianInEnglish).textAlign === 'right',
   'Persian paragraph in an LTR body computes RTL/right');
+
+const digitHeading = document.getElementById('digit-heading');
+check(digitHeading?.getAttribute('dir') === 'rtl',
+  'English heading with a Persian number in an RTL message resolves RTL');
+check(digitHeading && computed(digitHeading).direction === 'rtl' && computed(digitHeading).textAlign === 'right',
+  'Persian-numbered heading computes RTL/right');
+const enHeading = document.getElementById('en-heading');
+check(enHeading?.getAttribute('dir') === 'ltr', 'pure English heading in an LTR message stays LTR');
+const enDigitHeading = document.getElementById('en-digit-heading');
+check(enDigitHeading?.getAttribute('dir') === 'ltr',
+  'heading with a Persian digit in an LTR message stays LTR');
 
 const items = [...body.querySelectorAll('li')];
 check(items.length === 3 && items.every((li) => li.getAttribute('dir') === 'rtl'), 'list items including nested ones resolve RTL');
@@ -376,5 +390,31 @@ check(preAuto?.getAttribute('dir') === 'rtl', 'toggle back on overwrites the res
 check(detachP?.getAttribute('dir') === 'rtl', 'toggle back on reclassifies the reinserted node');
 check(repoP?.getAttribute('dir') === null, 'node reparented outside .msg-body is not reclassified on toggle-on');
 check(outsideHeading?.getAttribute('dir') === null, 'outside-chat heading still untouched after re-enable');
+
+// The app can replace the chat root after boot (session load, hydration,
+// soft navigation). The extension must keep watching the document instead
+// of staying attached to the original #chat node.
+const oldChat = document.getElementById('chat');
+const replacement = document.createElement('div');
+replacement.id = 'chat';
+replacement.innerHTML = `
+  <div class="messages">
+    <div class="msg-row">
+      <div class="msg-body"><p id="late-root-p">این پیام بعد از جایگزینی ریشهٔ چت باید راست‌به‌چپ شود.</p></div>
+    </div>
+  </div>`;
+oldChat.replaceWith(replacement);
+await settle();
+check(replacement.querySelector('.msg-body')?.getAttribute('dir') === 'rtl',
+  'message added after the chat root is replaced resolves RTL');
+check(document.getElementById('late-root-p')?.getAttribute('dir') === 'rtl',
+  'block in a replaced chat root resolves RTL');
+
+const lateP = document.createElement('p');
+lateP.id = 'late-stream-p';
+lateP.textContent = 'متن استریم‌شده پس از جایگزینی ریشه هم باید جهت بگیرد.';
+replacement.querySelector('.msg-body').appendChild(lateP);
+await settle();
+check(lateP.getAttribute('dir') === 'rtl', 'streaming text in a replaced chat root resolves RTL');
 
 console.log(`persian-rtl: ${checks} checks passed`);

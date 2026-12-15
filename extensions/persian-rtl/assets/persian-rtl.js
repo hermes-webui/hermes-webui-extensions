@@ -34,6 +34,7 @@
   // the candidate signal that lets firstStrongDir trust the native probe.
   const STRONG_NONLETTER_RE = /[\p{Nl}\u24B6-\u24E9\u{1F130}-\u{1F149}\u{1F150}-\u{1F169}\u{1F170}-\u{1F189}]/u;
   const LATIN_RE = /[A-Za-z]/g;
+  const HEADING_SELECTOR = 'h1, h2, h3, h4, h5, h6';
   const BLOCK_SELECTOR = 'p, li, ul, ol, h1, h2, h3, h4, h5, h6, blockquote, dt, dd, summary, td, th';
   const SKIP_SELECTOR = 'pre, code, kbd, samp, tt, .code-block, .code-header, .katex, .katex-display, .diff-block, .tool-call-group-body, .tool-result, .terminal-container, .xterm, .csv-table, .csv-table-wrap, .skill-file-path';
   const COMPOSER_SELECTOR = 'textarea#msg, .composer-box textarea';
@@ -91,7 +92,16 @@
   // its restored original state at that point.
   function releaseSubtree(root) {
     if (!root || root.nodeType !== 1) return;
-    if (ownedDir.has(root)) clearOwnedDir(root);
+    // The observer sees removals across the whole document now. Panels,
+    // sidebars and workspace lists never carry owned dirs; skip their
+    // subtrees unless this node is, contains, or sits inside a .msg-body.
+    const ownedRoot = ownedDir.has(root);
+    if (!ownedRoot
+        && !(root.closest && root.closest('.msg-body'))
+        && !(root.querySelector && root.querySelector('.msg-body'))) {
+      return;
+    }
+    if (ownedRoot) clearOwnedDir(root);
     if (root.querySelectorAll) {
       root.querySelectorAll('*').forEach((el) => {
         if (ownedDir.has(el)) clearOwnedDir(el);
@@ -132,7 +142,7 @@
     return rtl >= Math.max(2, latin * 0.25) ? 'rtl' : 'ltr';
   }
 
-  function applyDir(el) {
+  function applyDir(el, bodyDir) {
     if (!el || el.nodeType !== 1) return;
     // Chat-only boundary: never classify anything outside a message body.
     if (!el.closest('.msg-body')) return;
@@ -144,18 +154,29 @@
       clearOwnedDir(el);
       return;
     }
-    setOwnedDir(el, directionFor(text));
+    let dir = directionFor(text);
+    // Section headings in a Persian message often pair a Persian number with
+    // an English title ("۳. Time Series — ..."). Letter counts alone keep that
+    // heading LTR while its siblings sit RTL, so follow the message when the
+    // heading carries any character from an RTL range.
+    if (dir === 'ltr' && el.matches(HEADING_SELECTOR)) {
+      const body = el.closest('.msg-body');
+      const parentDir = bodyDir || (body ? body.getAttribute('dir') : null);
+      if (parentDir === 'rtl' && count(text, RTL_RE) > 0) dir = 'rtl';
+    }
+    setOwnedDir(el, dir);
   }
 
   function processBody(body) {
     if (!body || body.nodeType !== 1 || !body.matches('.msg-body')) return;
-    body.querySelectorAll(BLOCK_SELECTOR).forEach(applyDir);
     const text = visibleText(body);
-    if (!text.trim()) {
+    const bodyDir = text.trim() ? directionFor(text) : null;
+    body.querySelectorAll(BLOCK_SELECTOR).forEach((el) => applyDir(el, bodyDir));
+    if (!bodyDir) {
       clearOwnedDir(body);
       return;
     }
-    setOwnedDir(body, directionFor(text));
+    setOwnedDir(body, bodyDir);
   }
 
   // ---- Composer -----------------------------------------------------------
@@ -339,8 +360,12 @@
     }
 
     if (window.MutationObserver) {
-      const chat = document.querySelector('#chat') || document.querySelector('.messages') || document.body;
-      if (chat) {
+      // Watch the whole document, not a specific chat container. The app can
+      // replace #chat (session load, hydration, soft navigation) or render the
+      // transcript into a different element after boot; an observer bound to
+      // the old node goes silent and every later message stays LTR.
+      const root = document.body || document.documentElement;
+      if (root) {
         new MutationObserver((mutations) => {
           if (!active) return;
           for (const mutation of mutations) {
@@ -359,8 +384,16 @@
               queueFromTarget(mutation.target);
             }
           }
-        }).observe(chat, { childList: true, subtree: true, characterData: true });
+        }).observe(root, { childList: true, subtree: true, characterData: true });
       }
+
+      // Safety net for transcript work the observer could not see, such as a
+      // page restored from the back/forward cache. Re-scan when the page is
+      // shown or the tab becomes visible again.
+      window.addEventListener('pageshow', scanAll);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) scanAll();
+      });
 
       // The built-in toggle flips .chat-content-rtl on <html>; watch the
       // class so turning it off cleans up and turning it on re-scans,

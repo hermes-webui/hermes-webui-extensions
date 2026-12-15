@@ -65,9 +65,12 @@ standalone installer can point an instance at a locally licensed font.
   after restoring the original — when their node leaves the transcript
   (removal or replacement), so discarded replacement generations are
   not retained.
-- One debounced `MutationObserver` scoped to the chat root — childList
+- One debounced `MutationObserver` on the document body — childList
   (including text-node additions/removals) and characterData — so
-  streaming replies are classified as they arrive, plus a class observer
+  streaming replies are classified as they arrive, and replacing the
+  chat root on a session switch does not leave later messages
+  unclassified. A `pageshow`/`visibilitychange` rescan covers pages
+  restored from the back/forward cache. Plus a class observer
   on `<html>`/`<body>` for the built-in RTL toggle and `input`/`focusin`
   listeners for the composer draft. No observers are attached to
   application state, and DOM writes do not re-trigger classification
