@@ -347,6 +347,59 @@ await settle();
 check(previousChurnP?.getAttribute('dir') === 'auto', 'whole-row removal releases and restores the discarded generation');
 check(preAuto?.getAttribute('dir') === 'rtl', 'live retained node keeps its owned dir through churn');
 
+// An unowned wrapper can contain owned descendants. Removing the wrapper
+// must restore those descendants before toggle-off, not leave them in the
+// ownership map until the extension is turned off.
+const wrapper = document.createElement('div');
+const wrapperP = document.createElement('p');
+wrapperP.textContent = 'پاراگراف فارسی داخل یک wrapper بدون dir که باید هنگام حذف برگردد.';
+wrapper.appendChild(wrapperP);
+body.appendChild(wrapper);
+await settle();
+check(wrapperP.getAttribute('dir') === 'rtl', 'paragraph inside an unowned wrapper resolves rtl');
+wrapper.remove();
+await settle();
+check(wrapperP.getAttribute('dir') === null,
+  'removing an unowned wrapper restores its owned descendant before toggle-off');
+
+// The Markdown-table fixture owns its Persian cell while the table itself
+// stays unowned. Removing the table must release that cell too.
+check(persianCell?.getAttribute('dir') === 'rtl', 'table cell is owned before table removal');
+table.remove();
+await settle();
+check(persianCell?.getAttribute('dir') === null,
+  'removing an unowned table restores its owned cell before toggle-off');
+
+// Replacing a message body's contents also removes a table wrapper; the
+// discarded cell must be restored, not retained until toggle-off.
+const replacementRow = document.createElement('div');
+replacementRow.className = 'msg-row';
+const replacementBody = document.createElement('div');
+replacementBody.className = 'msg-body';
+replacementBody.innerHTML = '<table><tbody><tr><td>جمع فروش در جدول جایگزین</td></tr></tbody></table>';
+replacementRow.appendChild(replacementBody);
+document.querySelector('.messages').appendChild(replacementRow);
+await settle();
+const replacedCell = replacementBody.querySelector('td');
+check(replacedCell?.getAttribute('dir') === 'rtl', 'table cell in a new message body resolves rtl');
+replacementBody.innerHTML = '<p>محتوای جایگزین پیام پس از حذف جدول.</p>';
+await settle();
+check(replacedCell?.getAttribute('dir') === null,
+  'replacing a message body restores the removed table cell before toggle-off');
+replacementRow.remove();
+await settle();
+
+// Unrelated removals outside the chat must not disturb live owned nodes.
+const outside = document.createElement('div');
+outside.innerHTML = '<p>محتوای فارسی بیرون از چت که نباید طبقه‌بندی شود.</p>';
+document.querySelector('.settings-panel').appendChild(outside);
+await settle();
+check(outside.querySelector('p')?.getAttribute('dir') === null, 'outside-chat wrapper stays unclassified');
+outside.remove();
+await settle();
+check(preAuto?.getAttribute('dir') === 'rtl',
+  'unrelated outside-chat removal leaves live owned nodes intact');
+
 // Ownership setup while still active: a later external writer overwrites
 // one element, another is reparented out of its message body, and a third
 // is detached from the document entirely.

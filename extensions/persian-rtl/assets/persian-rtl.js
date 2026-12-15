@@ -92,16 +92,13 @@
   // its restored original state at that point.
   function releaseSubtree(root) {
     if (!root || root.nodeType !== 1) return;
-    // The observer sees removals across the whole document now. Panels,
-    // sidebars and workspace lists never carry owned dirs; skip their
-    // subtrees unless this node is, contains, or sits inside a .msg-body.
-    const ownedRoot = ownedDir.has(root);
-    if (!ownedRoot
-        && !(root.closest && root.closest('.msg-body'))
-        && !(root.querySelector && root.querySelector('.msg-body'))) {
-      return;
-    }
-    if (ownedRoot) clearOwnedDir(root);
+    // The observer sees removals across the whole document now. When no
+    // entry is owned anywhere there is nothing to release. Otherwise walk
+    // the removed subtree: an unowned wrapper (for example a Markdown
+    // table) can contain owned descendants, and after detachment its own
+    // ancestry no longer identifies it as part of the transcript.
+    if (!ownedDir.size) return;
+    if (ownedDir.has(root)) clearOwnedDir(root);
     if (root.querySelectorAll) {
       root.querySelectorAll('*').forEach((el) => {
         if (ownedDir.has(el)) clearOwnedDir(el);
