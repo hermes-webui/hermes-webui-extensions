@@ -1,0 +1,15 @@
+{
+  "extensions": [
+    {
+      "id": "persian-rtl",
+      "name": "Persian RTL (Vazirmatn)",
+      "description": "Persian/Arabic RTL layout for chat messages and the composer, with self-hosted Vazirmatn. Code, tool output and Markdown tables stay LTR.",
+      "scripts": [
+        "assets/persian-rtl.js"
+      ],
+      "stylesheets": [
+        "assets/persian-rtl.css"
+      ]
+    }
+  ]
+}

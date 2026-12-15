@@ -1,0 +1,52 @@
+{
+  "id": "persian-rtl",
+  "name": "Persian RTL (Vazirmatn)",
+  "description": "Persian/Arabic RTL layout for Hermes WebUI chat messages and the composer, with self-hosted Vazirmatn. Direction is decided per block; code, tool output and Markdown tables stay LTR.",
+  "version": "1.0.0",
+  "author": "mortezabahmani",
+  "assets": {
+    "scripts": [
+      "assets/persian-rtl.js"
+    ],
+    "stylesheets": [
+      "assets/persian-rtl.css"
+    ]
+  },
+  "capabilities": [
+    "manifest-bundle"
+  ],
+  "lifecycle": {
+    "webui_restart_required": false,
+    "sidecar_start_required": false,
+    "native_host_start_required": false,
+    "native_host_autostart": "none"
+  },
+  "screenshots": [
+    "screenshots/persian-rtl-before-desktop.png",
+    "screenshots/persian-rtl-after-desktop.png",
+    "screenshots/persian-rtl-before-narrow.png",
+    "screenshots/persian-rtl-after-narrow.png"
+  ],
+  "permissions": {
+    "webui_api": {
+      "read": [],
+      "write": []
+    },
+    "webui_navigation": false,
+    "dom": {
+      "owned": true,
+      "mutates_core_views": true
+    },
+    "storage": {
+      "owned": false,
+      "shared_webui_keys": []
+    },
+    "loopback_sidecar": false,
+    "native_host": false,
+    "filesystem": {
+      "arbitrary": false,
+      "serves_bundled_assets": true
+    },
+    "network_external": false
+  }
+}
