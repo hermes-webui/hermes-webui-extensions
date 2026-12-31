@@ -1,0 +1,5 @@
+{
+  "id": "storage-manager",
+  "port": 17811,
+  "proxy_auth": "token-v1"
+}

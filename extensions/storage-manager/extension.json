@@ -1,0 +1,59 @@
+{
+  "id": "storage-manager",
+  "name": "Storage",
+  "version": "0.2.0",
+  "author": "valentinbreiz",
+  "description": "A page for the disk space sessions leave behind: git worktrees, Hermes scratch folders, archived tool output and browser workspaces, grouped by the session that made them, with the bytes removing each one really frees and a check that nothing is lost.",
+  "assets": {
+    "scripts": ["assets/storage-manager.js"],
+    "stylesheets": ["assets/storage-manager.css"]
+  },
+  "capabilities": ["manifest-bundle", "loopback-sidecar"],
+  "lifecycle": {
+    "webui_restart_required": false,
+    "sidecar_start_required": true,
+    "native_host_start_required": false,
+    "native_host_autostart": "none"
+  },
+  "post_install": {
+    "requires_local_app": true,
+    "local_app_label": "Storage sidecar",
+    "summary": "Start the bundled sidecar as the WebUI user: mkdir -p ~/.config/systemd/user; copy sidecar/hermes-storage-manager.service there; systemctl --user daemon-reload; systemctl --user enable --now hermes-storage-manager. Then approve the proxy in Settings → Extensions → Diagnostics → Loopback sidecars. Requires WebUI auth on (token-v1)."
+  },
+  "permissions": {
+    "webui_api": {
+      "read": [
+        "/api/extensions/storage-manager/sidecar/api/state",
+        "/api/extensions/storage-manager/sidecar/api/progress"
+      ],
+      "write": [
+        "/api/extensions/storage-manager/sidecar/api/scan",
+        "/api/extensions/storage-manager/sidecar/api/remove"
+      ]
+    },
+    "webui_navigation": true,
+    "dom": { "owned": true, "mutates_core_views": true },
+    "storage": { "owned": [], "shared_webui_keys": [] },
+    "loopback_sidecar": true,
+    "native_host": false,
+    "filesystem": {
+      "arbitrary": true,
+      "serves_bundled_assets": true,
+      "note": "Reads state.db (session titles, commands and messages, searched for folder names), the WebUI session index, worktree_repos.json, the skill scripts, the token file, the git repositories the sessions worked in and the folders beside them, the Hermes cache, and /proc/<pid>/{cwd,exe,fd,cmdline,environ,maps,comm} of the user's processes (searched for folder paths; only name and pid leave the sidecar). Writes scan.json and removed.jsonl in <state>/storage-manager. Deletes, on confirmation and after checking each one again, only linked git worktrees and entries of cache/scratch, cache/pruned and cache/browser-use/workspace; branches stay. STORAGE_MANAGER_READONLY=1 turns deletion off. The network is used by gh pr list only, with the user's own gh login."
+    },
+    "network_external": true
+  },
+  "sidecar": {
+    "type": "loopback",
+    "origin": "http://127.0.0.1:17811",
+    "health_path": "/health",
+    "proxy_auth": "token-v1",
+    "runtime": { "kind": "vendored", "path": "sidecar" }
+  },
+  "screenshots": [
+    "screenshots/desktop-dark.png",
+    "screenshots/desktop-light.png",
+    "screenshots/confirm.png",
+    "screenshots/phone.png"
+  ]
+}

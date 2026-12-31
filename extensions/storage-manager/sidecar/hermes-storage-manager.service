@@ -1,0 +1,16 @@
+# Backend of the Storage page of Hermes WebUI, on 127.0.0.1:17811 (token-v1).
+# Runs as the user of the WebUI, whose token file and folders it needs.
+[Unit]
+Description=Storage page of Hermes WebUI (worktrees and cache of the sessions)
+After=default.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/.hermes/webui/extensions/storage-manager/sidecar
+Environment=HERMES_WEBUI_STATE_DIR=%h/.hermes/webui
+ExecStart=/usr/bin/python3 -S -u sidecar.py
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

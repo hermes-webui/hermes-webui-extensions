@@ -20,6 +20,8 @@
     {"path": "scripts/test-sidecar-scaffold.py", "runner": "python"},
     {"path": "scripts/test-sigakhwa-click-parser.mjs", "runner": "node-test"},
     {"path": "scripts/test-sigakhwa-click-review.mjs", "runner": "node-test"},
+    {"path": "scripts/test-storage-manager-ui.mjs", "runner": "node-test"},
+    {"path": "scripts/test-storage-manager.py", "runner": "python"},
     {"path": "scripts/test-sysinfo-info-race.mjs", "runner": "node-test"},
     {"path": "scripts/test-theme-creator-configure.mjs", "runner": "node"},
     {"path": "scripts/test-typography-configure.mjs", "runner": "node"},
