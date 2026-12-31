@@ -1,0 +1,17 @@
+{
+  "extensions": [
+    {
+      "id": "storage-manager",
+      "name": "Storage",
+      "description": "Git worktrees and Hermes cache folders left by each session: what removing them frees, whether it is safe, and a link to the session.",
+      "scripts": ["assets/storage-manager.js"],
+      "stylesheets": ["assets/storage-manager.css"],
+      "sidecar": {
+        "type": "loopback",
+        "origin": "http://127.0.0.1:17811",
+        "health_path": "/health",
+        "proxy_auth": "token-v1"
+      }
+    }
+  ]
+}

@@ -64,3 +64,7 @@ need it and maintainers agree on the shared contract.
   so no other appearance setting is affected.
 - `selene`: Minimal light/dark theme for Hermes WebUI, with responsive
   desktop/mobile composition, rounded menus and reversible sidebar presentation.
+- `storage-manager`: Storage page for the git worktrees and Hermes cache folders
+  each session left on disk: what removing them really frees, what would be lost,
+  a link to the session, and removal after a second check, via a loopback sidecar
+  (Linux).
