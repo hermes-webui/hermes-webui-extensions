@@ -1,0 +1,51 @@
+{
+  "id": "upstream-provider",
+  "name": "OpenRouter Upstream Provider",
+  "description": "Shows which OpenRouter upstream provider (host) served the most recent API call of the open session, read from the profile's agent log.",
+  "version": "0.1.0",
+  "author": "xxbubziexx",
+  "assets": {
+    "scripts": [
+      "assets/upstream-provider.js"
+    ],
+    "stylesheets": [
+      "assets/upstream-provider.css"
+    ]
+  },
+  "capabilities": [
+    "manifest-bundle"
+  ],
+  "lifecycle": {
+    "webui_restart_required": false,
+    "sidecar_start_required": false,
+    "native_host_start_required": false,
+    "native_host_autostart": "none"
+  },
+  "screenshots": [
+    "screenshots/upstream-chip.png"
+  ],
+  "permissions": {
+    "webui_api": {
+      "read": [
+        "/api/logs"
+      ],
+      "write": []
+    },
+    "webui_navigation": false,
+    "dom": {
+      "owned": true,
+      "mutates_core_views": true
+    },
+    "storage": {
+      "owned": [],
+      "shared_webui_keys": []
+    },
+    "loopback_sidecar": false,
+    "native_host": false,
+    "filesystem": {
+      "arbitrary": false,
+      "serves_bundled_assets": true
+    },
+    "network_external": false
+  }
+}

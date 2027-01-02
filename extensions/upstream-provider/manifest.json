@@ -1,0 +1,15 @@
+{
+  "extensions": [
+    {
+      "id": "upstream-provider",
+      "name": "OpenRouter Upstream Provider",
+      "description": "Chip in the composer toolbar showing which OpenRouter upstream provider (host) served the latest API call of the open session.",
+      "scripts": [
+        "assets/upstream-provider.js"
+      ],
+      "stylesheets": [
+        "assets/upstream-provider.css"
+      ]
+    }
+  ]
+}
