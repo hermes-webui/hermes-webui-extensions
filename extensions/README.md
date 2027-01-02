@@ -64,3 +64,6 @@ need it and maintainers agree on the shared contract.
   so no other appearance setting is affected.
 - `selene`: Minimal light/dark theme for Hermes WebUI, with responsive
   desktop/mobile composition, rounded menus and reversible sidebar presentation.
+- `upstream-provider`: composer-toolbar chip showing which OpenRouter upstream
+  provider (host) served the latest API call of the open session, read from the
+  profile's `agent.log` (core's `upstream=` field on each API call line).

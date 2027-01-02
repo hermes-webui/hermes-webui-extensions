@@ -1,0 +1,12 @@
+/* upstream-provider extension — chip that mirrors .provider-quota-chip styling */
+.upstream-chip{
+  display:inline-flex;align-items:center;gap:4px;height:30px;max-width:170px;
+  padding:5px 9px;border:1px solid var(--border2);border-radius:999px;
+  background:rgba(56,189,248,.10);color:var(--text);
+  font-size:11px;font-weight:650;line-height:1;white-space:nowrap;cursor:pointer;
+  transition:background .12s,border-color .12s,color .12s;
+}
+.upstream-chip[hidden]{display:none!important;}
+.upstream-chip:hover{background:rgba(56,189,248,.18);border-color:rgba(56,189,248,.4);}
+.upstream-chip-icon{display:inline-flex;flex:0 0 auto;color:#38bdf8;}
+.upstream-chip-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
